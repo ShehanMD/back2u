@@ -113,22 +113,10 @@ function ItemBoard() {
 
   // Load items from Firestore in real time
   useEffect(() => {
-    console.log("Connected Firebase Project:", db.app.options.projectId);
-    console.log("Firestore Collection:", collection(db, "items").path);
     const unsubscribe = onSnapshot(
       collection(db, "items"),
 
       (snapshot) => {
-        console.log("Snapshot size:", snapshot.size);
-        console.log("From cache:", snapshot.metadata.fromCache);
-
-        console.table(
-          snapshot.docs.map((doc) => ({
-            id: doc.id,
-            ...doc.data(),
-          }))
-        );
-
         const loadedItems = snapshot.docs
           .map((document) => ({
             id: document.id,
@@ -145,6 +133,13 @@ function ItemBoard() {
             date: formatItemDate(item.itemDate || item.createdAt),
             description:
               item.description || "No description provided.",
+
+            // Cloudinary image URL
+            imageUrl:
+              typeof item.imageUrl === "string"
+                ? item.imageUrl
+                : "",
+
             icon: getItemIcon(item.title, item.category),
           }));
 
@@ -198,45 +193,33 @@ function ItemBoard() {
   });
 
   return (
-    <section id="item-board" className="bg-slate-100 py-20 sm:py-24">
-
-      <div className="mx-auto max-w-7xl px-5 lg:px-8">
+    <section id="item-board" className="bg-slate-100 py-16 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-5 lg:px-8">
 
         {/* Section Heading */}
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-
           <div>
             <p className="text-xs font-black tracking-[0.2em] text-lime-700">
-              CAMPUS COMMUNITY BOARD
+              LOST & FOUND COMMUNITY BOARD
             </p>
 
             <h2 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-              Lost something?
-              <br className="sm:hidden" />
-              {" "}Found something?
+              Lost something? <span className="text-lime-500">or </span>
+              Found something?
             </h2>
-
-            <p className="mt-4 max-w-xl text-sm leading-7 text-slate-600 sm:text-base">
-              Explore recent lost and found reports from your
-              campus community.
-            </p>
           </div>
 
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-500">
-            <PackageSearch size={20} className="text-lime-600" />
             Community listings
           </div>
-
         </div>
 
         {/* Search and Filters */}
-        <div className="mt-10 rounded-3xl border border-slate-300 bg-white p-4 shadow-md shadow-slate-900/5 sm:p-6">
-
+        <div className="mt-8 rounded-3xl border border-slate-300 bg-white p-4 shadow-md shadow-slate-900/5 sm:mt-10 sm:p-6">
           <div className="flex flex-col gap-4 lg:flex-row">
 
             {/* Search Bar */}
             <div className="relative flex-1">
-
               <Search
                 size={20}
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
@@ -249,12 +232,10 @@ function ItemBoard() {
                 placeholder="Search by item name, location or category..."
                 className="w-full rounded-2xl border border-slate-300 bg-slate-100 py-4 pl-12 pr-4 text-sm outline-none transition-all duration-200 placeholder:text-slate-400 focus:border-lime-500 focus:bg-white focus:ring-4 focus:ring-lime-100"
               />
-
             </div>
 
             {/* Category Selection */}
             <div className="relative lg:w-56">
-
               <SlidersHorizontal
                 size={17}
                 className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"
@@ -273,14 +254,11 @@ function ItemBoard() {
                   </option>
                 ))}
               </select>
-
             </div>
-
           </div>
 
           {/* Lost / Found Filter Buttons */}
           <div className="mt-6 flex flex-wrap items-center gap-2">
-
             {filters.map((filter) => (
               <motion.button
                 key={filter}
@@ -304,27 +282,21 @@ function ItemBoard() {
             <p className="ml-auto self-center text-xs font-medium text-slate-500">
               {filteredItems.length} items found
             </p>
-
           </div>
-
         </div>
 
         {/* Item Cards */}
         <motion.div
           layout
-          className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-7 grid grid-cols-1 gap-6 sm:mt-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         >
-
           {isLoading ? (
-
             <div className="col-span-full rounded-3xl border border-slate-200 bg-white px-5 py-14 text-center">
               <p className="text-sm font-medium text-slate-500">
                 Loading community listings...
               </p>
             </div>
-
           ) : loadError ? (
-
             <div className="col-span-full rounded-3xl border border-red-200 bg-white px-5 py-14 text-center">
               <PackageSearch
                 size={40}
@@ -339,14 +311,10 @@ function ItemBoard() {
                 {loadError}
               </p>
             </div>
-
           ) : (
-
             <AnimatePresence mode="popLayout">
-
               {filteredItems.map((item) => {
                 const ItemIcon = item.icon;
-
                 const isFound = item.type === "FOUND";
 
                 return (
@@ -356,28 +324,44 @@ function ItemBoard() {
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, scale: 0.95 }}
-                    whileHover={{ y: -5 }}
+                    whileHover={{ y: -4 }}
                     transition={{
                       duration: 0.22,
                       ease: "easeOut",
                     }}
-                    className="group overflow-hidden rounded-3xl border border-slate-300 bg-white p-5 shadow-lg shadow-blue-500/50 transition-all duration-200 hover:-translate-y-1 hover:border-lime-400 hover:shadow-xl hover:shadow-slate-900/10"
+                    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-md shadow-slate-900/10 transition-all duration-200 hover:-translate-y-1 hover:border-lime-400 hover:shadow-xl hover:shadow-slate-900/15"
                   >
+                    {/* Large Item Image */}
+                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
 
-                    {/* Card Top */}
-                    <div className="flex items-start justify-between">
-
-                      <div
-                        className={`grid h-14 w-14 place-items-center rounded-2xl ${isFound
-                          ? "bg-lime-100 text-lime-700"
-                          : "bg-red-50 text-red-500"
-                          }`}
-                      >
-                        <ItemIcon size={25} />
+                      {/* Fallback Icon */}
+                      <div className="absolute inset-0 flex items-center justify-center text-slate-300">
+                        <ItemIcon
+                          size={72}
+                          strokeWidth={1.3}
+                        />
                       </div>
 
+                      {/* Actual Item Image */}
+                      {item.imageUrl && (
+                        <img
+                          src={item.imageUrl}
+                          alt={`${item.name} photo`}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(event) => {
+                            event.currentTarget.style.display = "none";
+                          }}
+                          className="absolute inset-0 h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03]"
+                        />
+                      )}
+
+                      {/* Image Bottom Gradient */}
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/20 to-transparent" />
+
+                      {/* Lost / Found Badge */}
                       <span
-                        className={`rounded-full px-3 py-1.5 text-[10px] font-black tracking-wider ${isFound
+                        className={`absolute left-4 top-4 rounded-full px-4 py-2 text-[11px] font-black tracking-wider shadow-sm ${isFound
                           ? "bg-lime-100 text-lime-800"
                           : "bg-red-50 text-red-600"
                           }`}
@@ -385,77 +369,75 @@ function ItemBoard() {
                         {item.type}
                       </span>
 
+                      {/* Category Badge */}
+                      <span className="absolute right-4 top-4 max-w-[55%] truncate rounded-full border border-white/70 bg-white/90 px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm backdrop-blur-sm">
+                        {item.category}
+                      </span>
                     </div>
 
                     {/* Item Information */}
-                    <div className="mt-6">
+                    <div className="flex flex-1 flex-col p-4">
 
-                      <p className="text-xs font-semibold text-slate-400">
-                        {item.category}
-                      </p>
-
-                      <h3 className="mt-2 text-xl font-bold text-slate-950 transition-colors duration-200 group-hover:text-lime-700">
+                      <h3 className="line-clamp-2 text-lg font-extrabold leading-snug text-slate-950 transition-colors duration-200 group-hover:text-lime-700">
                         {item.name}
                       </h3>
 
-                      <p className="mt-3 min-h-12 text-sm leading-6 text-slate-500">
+                      <p className="mt-2 line-clamp-2 min-h-[3rem] text-sm leading-6 text-slate-500">
                         {item.description}
                       </p>
 
-                    </div>
+                      {/* Card Footer */}
+                      <div className="mt-auto flex flex-col gap-2 border-t border-slate-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
 
-                    {/* Card Footer */}
-                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        <div className="flex min-w-0 items-start gap-2 text-xs font-medium text-slate-500">
+                          <MapPin
+                            size={15}
+                            className="mt-0.5 shrink-0"
+                          />
 
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                        <MapPin size={15} />
-                        {item.location}
+                          <span className="break-words">
+                            {item.location}
+                          </span>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5 text-xs text-slate-400">
+                          <CalendarDays size={14} />
+                          {item.date}
+                        </div>
+
                       </div>
-
-                      <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                        <CalendarDays size={14} />
-                        {item.date}
-                      </div>
-
-                    </div>
-
+                  </div>
                   </motion.article>
-                );
+          );
               })}
-
-            </AnimatePresence>
-
+        </AnimatePresence>
           )}
+      </motion.div>
 
-        </motion.div>
+      {/* No Results Message */}
+      {!isLoading && !loadError && filteredItems.length === 0 && (
+        <div className="mt-8 rounded-3xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center">
+          <PackageSearch
+            size={40}
+            className="mx-auto text-slate-300"
+          />
 
-        {/* No Results Message */}
-        {!isLoading && !loadError && filteredItems.length === 0 && (
-          <div className="mt-8 rounded-3xl border border-dashed border-slate-300 bg-white px-5 py-14 text-center">
+          <h3 className="mt-4 text-lg font-bold text-slate-900">
+            No items found
+          </h3>
 
-            <PackageSearch
-              size={40}
-              className="mx-auto text-slate-300"
-            />
+          <p className="mt-2 text-sm text-slate-500">
+            Try another search term or change your filters.
+          </p>
+        </div>
+      )}
 
-            <h3 className="mt-4 text-lg font-bold text-slate-900">
-              No items found
-            </h3>
-
-            <p className="mt-2 text-sm text-slate-500">
-              Try another search term or change your filters.
-            </p>
-
-          </div>
-        )}
-
-        {/* Database Notice */}
-        <p className="mt-8 text-center text-xs text-slate-400">
-          Listings are loaded from the Back2U community database.
-        </p>
-
-      </div>
-    </section>
+      {/* Database Notice */}
+      <p className="mt-8 text-center text-xs text-slate-400">
+        Listings are loaded from the Back2U community database.
+      </p>
+    </div>
+    </section >
   );
 }
 

@@ -10,6 +10,8 @@ import SignUp from "./pages/SignUp";
 import SignIn from "./pages/SignIn";
 import CreatePost from "./pages/CreatePost";
 import MyPosts from "./pages/MyPosts";
+import AdminRoute from "./components/AdminRoute";
+import AdminDashboard from "./pages/AdminDashboard";
 
 function App() {
   // Get the current URL location
@@ -69,6 +71,15 @@ function App() {
             <Route
               path="/create-post/:type"
               element={<CreatePost />}
+            />
+
+            <Route
+              path="/admin"
+              element={
+                <AdminRoute>
+                  <AdminDashboard />
+                </AdminRoute>
+              }
             />
 
             {/* 404 - Not Found */}

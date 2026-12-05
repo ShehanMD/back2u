@@ -116,7 +116,7 @@ function Hero() {
                                 whileHover={{ scale: 1.04, y: -3 }}
                                 whileTap={{ scale: 0.96 }}
                                 transition={{ duration: 0.2, ease: "easeOut" }}
-                                className="group inline-flex cursor-pointer items-center gap-3 rounded-full border-0 bg-lime-300 px-6 py-4 text-sm font-bold text-slate-950 shadow-lg shadow-lime-500/20 transition-colors duration-200 hover:bg-lime-400"
+                                className="group inline-flex cursor-pointer items-center gap-3 rounded-full border-0 bg-lime-500 px-6 py-4 text-sm font-bold text-slate-950 shadow-lg shadow-lime-500/20 transition-colors duration-200 hover:bg-lime-400"
                             >
                                 <PackageCheck size={19} />
 

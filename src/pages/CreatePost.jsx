@@ -19,6 +19,8 @@ import {
   Tag,
   FileText,
   LoaderCircle,
+  ImagePlus,
+  X,
 } from "lucide-react";
 
 import { auth, db } from "../firebase";
@@ -33,6 +35,53 @@ const categories = [
   "Clothing",
   "Other",
 ];
+
+// Allowed image types and maximum file size
+const allowedImageTypes = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+];
+
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+// Upload an image to Cloudinary
+const uploadImageToCloudinary = async (file) => {
+  const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
+  const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
+
+  if (!cloudName || !uploadPreset) {
+    throw new Error(
+      "Cloudinary configuration is missing. Please check your .env file."
+    );
+  }
+
+  const formData = new FormData();
+
+  formData.append("file", file);
+  formData.append("upload_preset", uploadPreset);
+
+  const uploadUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+
+  const response = await fetch(uploadUrl, {
+    method: "POST",
+    body: formData,
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.error?.message || "Image upload failed. Please try again."
+    );
+  }
+
+  if (!result.secure_url) {
+    throw new Error("Cloudinary did not return an image URL.");
+  }
+
+  return result.secure_url;
+};
 
 function CreatePost() {
   const navigate = useNavigate();
@@ -52,9 +101,30 @@ function CreatePost() {
   const [location, setLocation] = useState("");
   const [itemDate, setItemDate] = useState("");
 
+  // Image states
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+
   // Form status
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+
+  // Create a temporary preview URL for the selected image
+  useEffect(() => {
+    if (!selectedImage) {
+      setImagePreview("");
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(selectedImage);
+
+    setImagePreview(previewUrl);
+
+    return () => {
+      URL.revokeObjectURL(previewUrl);
+    };
+  }, [selectedImage]);
 
   // Check authentication
   useEffect(() => {
@@ -73,6 +143,44 @@ function CreatePost() {
     }
   }, [postType, navigate]);
 
+  // Handle image selection
+  const handleImageChange = (event) => {
+    const file = event.target.files?.[0];
+
+    // Reset file input so the same image can be selected again
+    event.target.value = "";
+
+    if (!file) return;
+
+    setErrorMessage("");
+
+    // Check image format
+    if (!allowedImageTypes.includes(file.type)) {
+      setSelectedImage(null);
+      setErrorMessage(
+        "Please select a JPG, PNG, or WEBP image."
+      );
+      return;
+    }
+
+    // Check image size
+    if (file.size > MAX_IMAGE_SIZE) {
+      setSelectedImage(null);
+      setErrorMessage(
+        "Image size must be less than 5 MB."
+      );
+      return;
+    }
+
+    setSelectedImage(file);
+  };
+
+  // Remove selected image
+  const handleRemoveImage = () => {
+    setSelectedImage(null);
+    setErrorMessage("");
+  };
+
   // Submit listing to Firestore
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -82,8 +190,13 @@ function CreatePost() {
       return;
     }
 
-    if (!title.trim() || !category || !description.trim() ||
-        !location.trim() || !itemDate) {
+    if (
+      !title.trim() ||
+      !category ||
+      !description.trim() ||
+      !location.trim() ||
+      !itemDate
+    ) {
       setErrorMessage("Please complete all fields.");
       return;
     }
@@ -99,6 +212,17 @@ function CreatePost() {
         throw new Error("Please select a valid date.");
       }
 
+      // Upload image to Cloudinary if an image was selected
+      let imageUrl = "";
+
+      if (selectedImage) {
+        setIsUploadingImage(true);
+
+        imageUrl = await uploadImageToCloudinary(selectedImage);
+
+        setIsUploadingImage(false);
+      }
+
       // Save the listing in Firestore
       await addDoc(collection(db, "items"), {
         title: title.trim(),
@@ -107,7 +231,7 @@ function CreatePost() {
         category,
         location: location.trim(),
         itemDate: Timestamp.fromDate(selectedDate),
-        imageUrl: "",
+        imageUrl,
         userId: user.uid,
         userName:
           user.displayName ||
@@ -133,6 +257,7 @@ function CreatePost() {
         );
       }
     } finally {
+      setIsUploadingImage(false);
       setIsSubmitting(false);
     }
   };
@@ -183,7 +308,6 @@ function CreatePost() {
 
   return (
     <section className="min-h-screen bg-slate-100 px-5 py-16 sm:py-20">
-
       <div className="mx-auto max-w-3xl">
 
         {/* Back Button */}
@@ -197,7 +321,6 @@ function CreatePost() {
 
         {/* Heading */}
         <div className="mb-8">
-
           <div
             className={`mb-5 grid h-14 w-14 place-items-center rounded-2xl ${
               isFound
@@ -225,7 +348,6 @@ function CreatePost() {
               ? "Help someone find their belongings by sharing details about the item you found."
               : "Share details about your missing item so someone in your campus community can help you find it."}
           </p>
-
         </div>
 
         {/* Form Card */}
@@ -235,16 +357,13 @@ function CreatePost() {
           transition={{ duration: 0.4 }}
           className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-9"
         >
-
           {/* Lost / Found Selection */}
           <div className="mb-8">
-
             <label className="mb-3 block text-sm font-bold text-slate-800">
               Listing Type
             </label>
 
             <div className="grid grid-cols-2 gap-3">
-
               <button
                 type="button"
                 onClick={() => navigate("/create-post/lost")}
@@ -270,7 +389,6 @@ function CreatePost() {
                 <PackageCheck size={19} />
                 Found Item
               </button>
-
             </div>
           </div>
 
@@ -372,6 +490,79 @@ function CreatePost() {
               />
             </div>
 
+            {/* Image Upload */}
+            <div>
+              <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
+                <ImagePlus size={17} />
+                Item Photo
+                <span className="text-xs font-normal text-slate-400">
+                  (Optional)
+                </span>
+              </label>
+
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 transition duration-200 hover:border-lime-400">
+                {/* Image Preview */}
+                {imagePreview ? (
+                  <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
+                    <img
+                      src={imagePreview}
+                      alt="Selected item preview"
+                      className="h-64 w-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-8 text-center">
+                    <div className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-lime-100 text-lime-700">
+                      <ImagePlus size={27} />
+                    </div>
+
+                    <p className="text-sm font-semibold text-slate-700">
+                      Add a photo of your item
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-400">
+                      JPG, PNG or WEBP · Maximum 5 MB
+                    </p>
+                  </div>
+                )}
+
+                <input
+                  id="item-image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleImageChange}
+                  className="sr-only"
+                />
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <label
+                    htmlFor="item-image"
+                    className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-lime-600 px-4 py-2.5 text-sm font-semibold text-white transition duration-200 hover:bg-lime-700"
+                  >
+                    <ImagePlus size={17} />
+                    {selectedImage ? "Change Photo" : "Choose Photo"}
+                  </label>
+
+                  {selectedImage && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-500 transition duration-200 hover:bg-red-50"
+                    >
+                      <X size={16} />
+                      Remove
+                    </button>
+                  )}
+                </div>
+
+                {selectedImage && (
+                  <p className="mt-3 break-all text-xs text-slate-500">
+                    Selected: {selectedImage.name}
+                  </p>
+                )}
+              </div>
+            </div>
+
             {/* Error Message */}
             {errorMessage && (
               <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-600">
@@ -392,24 +583,20 @@ function CreatePost() {
               {isSubmitting ? (
                 <>
                   <LoaderCircle size={19} className="animate-spin" />
-                  Publishing...
+                  {isUploadingImage ? "Uploading Photo..." : "Publishing..."}
                 </>
               ) : (
                 isFound ? "Publish Found Item" : "Publish Lost Item"
               )}
             </button>
-
           </form>
-
         </motion.div>
 
         <p className="mt-6 text-center text-xs leading-6 text-slate-400">
           Please provide accurate information. Do not include private information
           such as passwords or identity document numbers in your listing.
         </p>
-
       </div>
-
     </section>
   );
 }
