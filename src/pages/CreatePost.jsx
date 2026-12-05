@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { onAuthStateChanged } from "firebase/auth";
 import {
@@ -105,26 +105,12 @@ function CreatePost() {
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const imagePreviewUrlRef = useRef(null);
+  const imageInputRef = useRef(null);
 
   // Form status
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
-
-  // Create a temporary preview URL for the selected image
-  useEffect(() => {
-    if (!selectedImage) {
-      setImagePreview("");
-      return;
-    }
-
-    const previewUrl = URL.createObjectURL(selectedImage);
-
-    setImagePreview(previewUrl);
-
-    return () => {
-      URL.revokeObjectURL(previewUrl);
-    };
-  }, [selectedImage]);
 
   // Check authentication
   useEffect(() => {
@@ -136,6 +122,16 @@ function CreatePost() {
     return () => unsubscribe();
   }, []);
 
+  // Release the temporary image preview URL when this page unmounts
+  useEffect(() => {
+    return () => {
+      if (imagePreviewUrlRef.current) {
+        URL.revokeObjectURL(imagePreviewUrlRef.current);
+        imagePreviewUrlRef.current = null;
+      }
+    };
+  }, []);
+
   // Protect this page from invalid post types
   useEffect(() => {
     if (!["lost", "found"].includes(postType)) {
@@ -143,42 +139,53 @@ function CreatePost() {
     }
   }, [postType, navigate]);
 
-  // Handle image selection
+  // Handle image selection and validate the chosen file
   const handleImageChange = (event) => {
-    const file = event.target.files?.[0];
-
-    // Reset file input so the same image can be selected again
-    event.target.value = "";
+    const input = event.currentTarget;
+    const file = input.files?.[0] || null;
 
     if (!file) return;
 
-    setErrorMessage("");
-
-    // Check image format
     if (!allowedImageTypes.includes(file.type)) {
-      setSelectedImage(null);
-      setErrorMessage(
-        "Please select a JPG, PNG, or WEBP image."
-      );
+      setErrorMessage("Please select a JPG, PNG or WEBP image.");
+      input.value = "";
       return;
     }
 
-    // Check image size
     if (file.size > MAX_IMAGE_SIZE) {
-      setSelectedImage(null);
-      setErrorMessage(
-        "Image size must be less than 5 MB."
-      );
+      setErrorMessage("The image must be 5 MB or smaller.");
+      input.value = "";
       return;
     }
 
+    // Release the previous preview URL before creating a new one
+    if (imagePreviewUrlRef.current) {
+      URL.revokeObjectURL(imagePreviewUrlRef.current);
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+
+    imagePreviewUrlRef.current = previewUrl;
     setSelectedImage(file);
+    setImagePreview(previewUrl);
+    setErrorMessage("");
   };
 
-  // Remove selected image
+  // Remove the selected image and its temporary preview
   const handleRemoveImage = () => {
+    if (imagePreviewUrlRef.current) {
+      URL.revokeObjectURL(imagePreviewUrlRef.current);
+      imagePreviewUrlRef.current = null;
+    }
+
     setSelectedImage(null);
+    setImagePreview("");
     setErrorMessage("");
+
+    // Clear the native file input so the same file can be selected again
+    if (imageInputRef.current) {
+      imageInputRef.current.value = "";
+    }
   };
 
   // Submit listing to Firestore
@@ -527,6 +534,7 @@ function CreatePost() {
                 )}
 
                 <input
+                  ref={imageInputRef}
                   id="item-image"
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
