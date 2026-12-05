@@ -80,6 +80,7 @@ function MyPosts() {
 
         return () => unsubscribe();
     }, []);
+
     // Load only the posts created by the logged-in user
     useEffect(() => {
         if (!user) {
@@ -164,7 +165,7 @@ function MyPosts() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.3 }}
-            className="min-h-screen bg-slate-50 px-5 py-12 sm:px-8"
+            className="min-h-screen bg-slate-50 px-4 py-10 sm:px-8 sm:py-12"
         >
             <div className="mx-auto max-w-7xl">
 
@@ -249,7 +250,8 @@ function MyPosts() {
 
                 {/* User Posts */}
                 {!isLoading && !errorMessage && items.length > 0 && (
-                    <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+
                         {items.map((item, index) => {
                             const isLost = item.type === "lost";
                             const isReturned = item.status === "returned";
@@ -263,58 +265,105 @@ function MyPosts() {
                                         duration: 0.3,
                                         delay: index * 0.05,
                                     }}
-                                    className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:border-lime-300 hover:shadow-lg shadow-blue-500/50 transition-all duration-200"
+                                    whileHover={{ y: -4 }}
+                                    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-md shadow-slate-900/10 transition-all duration-200 hover:border-lime-400 hover:shadow-xl hover:shadow-slate-900/15"
                                 >
-                                    {/* Post Type and Status */}
-                                    <div className="mb-5 flex items-center justify-between gap-3">
+
+                                    {/* Item Image */}
+                                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+
+                                        {/* Fallback Image */}
+                                        <div className="absolute inset-0 flex items-center justify-center text-slate-300">
+                                            <PackageOpen
+                                                size={65}
+                                                strokeWidth={1.3}
+                                            />
+                                        </div>
+
+                                        {/* Cloudinary Image */}
+                                        {typeof item.imageUrl === "string" &&
+                                            item.imageUrl.trim() !== "" && (
+                                                <img
+                                                    src={item.imageUrl}
+                                                    alt={`${item.title || "Item"} photo`}
+                                                    loading="lazy"
+                                                    decoding="async"
+                                                    onError={(event) => {
+                                                        event.currentTarget.style.display = "none";
+                                                    }}
+                                                    className="absolute inset-0 h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03]"
+                                                />
+                                            )}
+
+                                        {/* Bottom Gradient */}
+                                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/20 to-transparent" />
+
+                                        {/* Post Type Badge */}
                                         <span
-                                            className={`rounded-full px-3 py-1.5 text-xs font-bold ${isLost
+                                            className={`absolute left-4 top-4 rounded-full px-4 py-2 text-[10px] font-black tracking-wider shadow-sm ${
+                                                isLost
                                                     ? "bg-red-50 text-red-600"
-                                                    : "bg-lime-50 text-lime-700"
-                                                }`}
+                                                    : "bg-lime-100 text-lime-800"
+                                            }`}
                                         >
-                                            {isLost ? "LOST ITEM" : "FOUND ITEM"}
+                                            {isLost ? "LOST" : "FOUND"}
                                         </span>
 
+                                        {/* Post Status Badge */}
                                         <span
-                                            className={`rounded-full px-3 py-1.5 text-xs font-semibold ${isReturned
+                                            className={`absolute right-4 top-4 rounded-full px-3 py-2 text-[10px] font-bold shadow-sm ${
+                                                isReturned
                                                     ? "bg-blue-50 text-blue-600"
-                                                    : "bg-emerald-50 text-emerald-600"
-                                                }`}
+                                                    : "bg-emerald-50 text-emerald-700"
+                                            }`}
                                         >
                                             {isReturned ? "Returned" : "Active"}
                                         </span>
                                     </div>
 
                                     {/* Item Information */}
-                                    <h2 className="text-xl font-bold text-slate-900 transition-colors group-hover:text-lime-700">
-                                        {item.title || "Untitled Item"}
-                                    </h2>
+                                    <div className="flex flex-1 flex-col p-4">
 
-                                    <p className="mt-2 text-sm text-slate-500">
-                                        {item.category || "Uncategorized"}
-                                    </p>
+                                        <p className="text-xs font-semibold text-slate-400">
+                                            {item.category || "Uncategorized"}
+                                        </p>
 
-                                    <p className="mt-4 line-clamp-3 min-h-[4.5rem] text-sm leading-6 text-slate-600">
-                                        {item.description || "No description provided."}
-                                    </p>
+                                        <h2 className="mt-1 line-clamp-2 text-lg font-extrabold leading-snug text-slate-950 transition-colors duration-200 group-hover:text-lime-700">
+                                            {item.title || "Untitled Item"}
+                                        </h2>
 
-                                    {/* Location */}
-                                    <div className="mt-5 flex items-center gap-2 text-sm text-slate-500">
-                                        <MapPin size={16} className="shrink-0 text-lime-600" />
-                                        <span className="truncate">
-                                            {item.location || "Location not specified"}
-                                        </span>
-                                    </div>
+                                        <p className="mt-2 line-clamp-2 min-h-[3rem] text-sm leading-6 text-slate-500">
+                                            {item.description || "No description provided."}
+                                        </p>
 
-                                    {/* Item Date */}
-                                    <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
-                                        <CalendarDays size={16} className="shrink-0 text-lime-600" />
-                                        <span>{formatDate(item.itemDate)}</span>
-                                    </div>
+                                        {/* Location */}
+                                        <div className="mt-auto flex min-w-0 items-start gap-2 border-t border-slate-200 pt-3 text-xs font-medium text-slate-500">
+                                            <MapPin
+                                                size={15}
+                                                className="mt-0.5 shrink-0 text-lime-600"
+                                            />
 
-                                    <div className="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-400">
-                                        Posted by you
+                                            <span className="break-words">
+                                                {item.location || "Location not specified"}
+                                            </span>
+                                        </div>
+
+                                        {/* Item Date */}
+                                        <div className="mt-2 flex items-center gap-2 text-xs text-slate-400">
+                                            <CalendarDays
+                                                size={14}
+                                                className="shrink-0"
+                                            />
+
+                                            <span>
+                                                {formatDate(item.itemDate)}
+                                            </span>
+                                        </div>
+
+                                        {/* Posted By */}
+                                        <div className="mt-3 border-t border-slate-100 pt-3 text-xs font-medium text-slate-400">
+                                            Posted by you
+                                        </div>
                                     </div>
                                 </motion.article>
                             );

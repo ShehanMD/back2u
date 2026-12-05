@@ -88,16 +88,20 @@ function Navbar() {
         <div className="flex items-center gap-3">
 
           {/* Explore Button */}
-          <motion.a
-            href="#item-board"
+          <motion.div
             whileHover={{ scale: 1.04, y: -2 }}
             whileTap={{ scale: 0.96 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="hidden items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-lime-300 hover:text-slate-950 sm:inline-flex"
+            className="hidden sm:block"
           >
-            Explore Items
-            <ArrowUpRight size={16} />
-          </motion.a>
+            <Link
+              to="/items"
+              className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-lime-300 hover:text-slate-950"
+            >
+              Explore Items
+              <ArrowUpRight size={16} />
+            </Link>
+          </motion.div>
 
           {/* Authentication Section */}
           {!authLoading && (
