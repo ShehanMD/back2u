@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { motion } from "motion/react";
+import { ensureUserProfile } from "../utils/userProfile";
 
 import {
     signInWithEmailAndPassword,
@@ -27,11 +28,14 @@ function SignIn() {
         try {
             setLoading(true);
 
-            await signInWithEmailAndPassword(
+            const userCredential = await signInWithEmailAndPassword(
                 auth,
                 email,
                 password
             );
+
+            // Create or check the Firestore user profile
+            await ensureUserProfile(userCredential.user);
 
             navigate("/");
         } catch (error) {
@@ -44,7 +48,7 @@ function SignIn() {
             ) {
                 setError("Incorrect email or password.");
             } else {
-                setError("Something went wrong. Please try again.");
+                setError(error.message || "Something went wrong. Please try again.");
             }
         } finally {
             setLoading(false);
@@ -59,7 +63,10 @@ function SignIn() {
 
             const provider = new GoogleAuthProvider();
 
-            await signInWithPopup(auth, provider);
+            const userCredential = await signInWithPopup(auth, provider);
+
+            // Create or check the Firestore user profile
+            await ensureUserProfile(userCredential.user);
 
             navigate("/");
         } catch (error) {

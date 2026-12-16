@@ -12,6 +12,9 @@ import CreatePost from "./pages/CreatePost";
 import MyPosts from "./pages/MyPosts";
 import AdminRoute from "./components/AdminRoute";
 import AdminDashboard from "./pages/AdminDashboard";
+import ManagePosts from "./pages/ManagePosts";
+import ManageUsers from "./pages/ManageUsers";
+import UserStatusGuard from "./components/UserStatusGuard";
 
 function App() {
   // Get the current URL location
@@ -22,6 +25,8 @@ function App() {
 
       {/* Navigation Bar */}
       <Navbar />
+
+      <UserStatusGuard />
 
       {/* Page Transition Animation */}
       <AnimatePresence mode="wait" initial={false}>
@@ -78,6 +83,24 @@ function App() {
               element={
                 <AdminRoute>
                   <AdminDashboard />
+                </AdminRoute>
+              }
+            />
+
+            <Route
+              path="/admin/posts"
+              element={
+                <AdminRoute>
+                  <ManagePosts />
+                </AdminRoute>
+              }
+            />
+
+            <Route
+              path="/admin/users"
+              element={
+                <AdminRoute>
+                  <ManageUsers />
                 </AdminRoute>
               }
             />

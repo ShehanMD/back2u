@@ -11,6 +11,7 @@ import {
 } from "firebase/auth";
 
 import { auth } from "../firebase";
+import { ensureUserProfile } from "../utils/userProfile";
 
 function SignUp() {
 
@@ -26,6 +27,7 @@ function SignUp() {
 
     const navigate = useNavigate();
 
+    // Google Sign Up
     const handleGoogleSignUp = async () => {
         try {
             setError("");
@@ -33,18 +35,23 @@ function SignUp() {
 
             const provider = new GoogleAuthProvider();
 
-            await signInWithPopup(auth, provider);
+            const userCredential = await signInWithPopup(auth, provider);
+
+            // Create or check Firestore user profile
+            await ensureUserProfile(userCredential.user);
 
             navigate("/");
+
         } catch (error) {
             console.error("Google Sign Up Error:", error);
-            setError(error.message);
+            setError(error.message || "Something went wrong. Please try again.");
+
         } finally {
             setLoading(false);
         }
     };
 
-    // Handle form submission
+    // Email and Password Sign Up
     const handleSignUp = async (e) => {
         e.preventDefault();
 
@@ -76,16 +83,19 @@ function SignUp() {
                 displayName: fullName,
             });
 
+            // Create Firestore user profile
+            await ensureUserProfile(userCredential.user);
+
             // Navigate after successful registration
             navigate("/");
 
         } catch (error) {
 
             console.error("SIGN UP ERROR:", error);
-            console.log("Error Code:", error.code);
-            console.log("Error Message:", error.message);
 
-            setError(error.code + " - " + error.message);
+            setError(
+                error.message || "Something went wrong. Please try again."
+            );
 
         } finally {
             setLoading(false);
@@ -207,7 +217,9 @@ function SignUp() {
 
                     </form>
 
+                    {/* Google Sign Up */}
                     <div className="mt-5">
+
                         <div className="relative mb-5">
                             <div className="absolute inset-0 flex items-center">
                                 <div className="w-full border-t border-slate-200"></div>
@@ -231,6 +243,7 @@ function SignUp() {
                                 alt="Google"
                                 className="h-5 w-5"
                             />
+
                             Continue with Google
                         </button>
                     </div>
@@ -239,7 +252,12 @@ function SignUp() {
                     <p className="mt-7 text-center text-sm text-slate-500">
                         Already have an account?{" "}
                         <span className="font-semibold text-lime-600">
-                            <Link to="/signin" className="font-semibold text-lime-600 hover:text-lime-700 transition-colors duration-300">Sign In</Link>
+                            <Link
+                                to="/signin"
+                                className="font-semibold text-lime-600 hover:text-lime-700 transition-colors duration-300"
+                            >
+                                Sign In
+                            </Link>
                         </span>
                     </p>
 
@@ -251,7 +269,7 @@ function SignUp() {
 
             </div>
 
-        </motion.div >
+        </motion.div>
     );
 }
 
