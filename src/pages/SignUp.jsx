@@ -8,20 +8,20 @@ import {
     updateProfile,
     GoogleAuthProvider,
     signInWithPopup,
+    sendEmailVerification,
+    reload,
+    getIdToken,
 } from "firebase/auth";
 
 import { auth } from "../firebase";
 import { ensureUserProfile } from "../utils/userProfile";
 
 function SignUp() {
-
-    // Form data
     const [fullName, setFullName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
 
-    // Form status
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
 
@@ -36,9 +36,19 @@ function SignUp() {
             const provider = new GoogleAuthProvider();
 
             const userCredential = await signInWithPopup(auth, provider);
+            const user = userCredential.user;
 
-            // Create or check Firestore user profile
-            await ensureUserProfile(userCredential.user);
+            await reload(user);
+
+            // Google accounts are normally already verified.
+            if (!user.emailVerified) {
+                await sendEmailVerification(user);
+                navigate("/verify-email", { replace: true });
+                return;
+            }
+
+            await getIdToken(user, true);
+            await ensureUserProfile(user);
 
             navigate("/");
 
@@ -57,7 +67,6 @@ function SignUp() {
 
         setError("");
 
-        // Check passwords
         if (password !== confirmPassword) {
             setError("Passwords do not match.");
             return;
@@ -71,31 +80,41 @@ function SignUp() {
         try {
             setLoading(true);
 
-            // Create Firebase user
+            // Create Firebase account
             const userCredential = await createUserWithEmailAndPassword(
                 auth,
-                email,
+                email.trim(),
                 password
             );
 
+            const user = userCredential.user;
+
             // Save user's display name
-            await updateProfile(userCredential.user, {
-                displayName: fullName,
+            await updateProfile(user, {
+                displayName: fullName.trim(),
             });
 
-            // Create Firestore user profile
-            await ensureUserProfile(userCredential.user);
+            // Send verification email
+            await sendEmailVerification(user);
 
-            // Navigate after successful registration
-            navigate("/");
+            // Do not create the Firestore profile yet.
+            // It will be created after email verification.
+            navigate("/verify-email", { replace: true });
 
         } catch (error) {
-
             console.error("SIGN UP ERROR:", error);
 
-            setError(
-                error.message || "Something went wrong. Please try again."
-            );
+            if (error.code === "auth/email-already-in-use") {
+                setError("This email is already registered. Please sign in.");
+            } else if (error.code === "auth/invalid-email") {
+                setError("Please enter a valid email address.");
+            } else if (error.code === "auth/weak-password") {
+                setError("Please choose a stronger password.");
+            } else if (error.code === "auth/too-many-requests") {
+                setError("Too many attempts. Please try again later.");
+            } else {
+                setError(error.message || "Something went wrong. Please try again.");
+            }
 
         } finally {
             setLoading(false);
@@ -107,21 +126,19 @@ function SignUp() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: "easeOut" }}
-            className="min-h-screen bg-slate-50 px-3 py-10 sm:px-4 sm:py-16 "
+            className="min-h-screen bg-slate-50 px-3 py-10 sm:px-4 sm:py-16"
         >
-
-            <div className="mx-auto max-w-md ">
+            <div className="mx-auto max-w-md">
 
                 {/* Logo */}
                 <Link to="/" className="mb-10 flex items-center justify-center gap-2">
-
                     <span className="text-2xl font-black tracking-tight text-slate-950">
                         Back<span className="text-lime-500">2U</span>
                     </span>
                 </Link>
 
                 {/* Signup Card */}
-                <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-900/50">
+                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/50 sm:p-8">
 
                     <div className="mb-8 text-center">
                         <h1 className="text-3xl font-black tracking-tight text-slate-950">
@@ -210,7 +227,7 @@ function SignUp() {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full rounded-xl bg-lime-400 px-5 py-3.5 text-sm font-bold text-slate-950 transition-all duration-200 hover:bg-lime-500 hover:shadow-lg hover:shadow-lime-500/20 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                            className="w-full cursor-pointer rounded-xl bg-lime-400 px-5 py-3.5 text-sm font-bold text-slate-950 transition-all duration-200 hover:bg-lime-500 hover:shadow-lg hover:shadow-lime-500/20 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {loading ? "Creating Account..." : "Create Account"}
                         </button>
@@ -236,15 +253,17 @@ function SignUp() {
                             type="button"
                             onClick={handleGoogleSignUp}
                             disabled={loading}
-                            className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:bg-slate-50 hover:shadow-md disabled:opacity-60 cursor-pointer"
+                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:bg-slate-50 hover:shadow-md disabled:opacity-60 sm:gap-3 sm:px-5"
                         >
                             <img
                                 src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
                                 alt="Google"
-                                className="h-5 w-5"
+                                className="h-5 w-5 shrink-0"
                             />
 
-                            Continue with Google
+                            <span className="whitespace-nowrap">
+                                Continue with Google
+                            </span>
                         </button>
                     </div>
 
@@ -266,7 +285,6 @@ function SignUp() {
                 </p>
 
             </div>
-
         </motion.div>
     );
 }

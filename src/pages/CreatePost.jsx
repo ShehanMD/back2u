@@ -1,12 +1,12 @@
-
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { onAuthStateChanged } from "firebase/auth";
 import {
-  addDoc,
   collection,
+  doc,
   serverTimestamp,
   Timestamp,
+  writeBatch,
 } from "firebase/firestore";
 
 import { motion } from "motion/react";
@@ -21,6 +21,7 @@ import {
   LoaderCircle,
   ImagePlus,
   X,
+  Phone,
 } from "lucide-react";
 
 import { auth, db } from "../firebase";
@@ -36,16 +37,20 @@ const categories = [
   "Other",
 ];
 
-// Allowed image types and maximum file size
-const allowedImageTypes = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-];
+const allowedImageTypes = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+const normalizeSriLankanMobile = (value) => {
+  const phone = value.trim().replace(/[\s()-]/g, "");
 
-// Upload an image to Cloudinary
+  if (/^07\d{8}$/.test(phone)) return `+94${phone.slice(1)}`;
+  if (/^7\d{8}$/.test(phone)) return `+94${phone}`;
+  if (/^\+947\d{8}$/.test(phone)) return phone;
+  if (/^947\d{8}$/.test(phone)) return `+${phone}`;
+
+  return "";
+};
+
 const uploadImageToCloudinary = async (file) => {
   const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
   const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
@@ -57,7 +62,6 @@ const uploadImageToCloudinary = async (file) => {
   }
 
   const formData = new FormData();
-
   formData.append("file", file);
   formData.append("upload_preset", uploadPreset);
 
@@ -87,32 +91,28 @@ function CreatePost() {
   const navigate = useNavigate();
   const { type } = useParams();
 
-  // Convert route parameter to lowercase
   const postType = type?.toLowerCase();
 
-  // Logged-in user
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
-  // Form fields
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
   const [itemDate, setItemDate] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
 
-  // Image states
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+
   const imagePreviewUrlRef = useRef(null);
   const imageInputRef = useRef(null);
 
-  // Form status
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Check authentication
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
       setUser(currentUser);
@@ -122,7 +122,6 @@ function CreatePost() {
     return () => unsubscribe();
   }, []);
 
-  // Release the temporary image preview URL when this page unmounts
   useEffect(() => {
     return () => {
       if (imagePreviewUrlRef.current) {
@@ -132,14 +131,12 @@ function CreatePost() {
     };
   }, []);
 
-  // Protect this page from invalid post types
   useEffect(() => {
     if (!["lost", "found"].includes(postType)) {
       navigate("/", { replace: true });
     }
   }, [postType, navigate]);
 
-  // Handle image selection and validate the chosen file
   const handleImageChange = (event) => {
     const input = event.currentTarget;
     const file = input.files?.[0] || null;
@@ -158,20 +155,18 @@ function CreatePost() {
       return;
     }
 
-    // Release the previous preview URL before creating a new one
     if (imagePreviewUrlRef.current) {
       URL.revokeObjectURL(imagePreviewUrlRef.current);
     }
 
     const previewUrl = URL.createObjectURL(file);
-
     imagePreviewUrlRef.current = previewUrl;
+
     setSelectedImage(file);
     setImagePreview(previewUrl);
     setErrorMessage("");
   };
 
-  // Remove the selected image and its temporary preview
   const handleRemoveImage = () => {
     if (imagePreviewUrlRef.current) {
       URL.revokeObjectURL(imagePreviewUrlRef.current);
@@ -182,13 +177,11 @@ function CreatePost() {
     setImagePreview("");
     setErrorMessage("");
 
-    // Clear the native file input so the same file can be selected again
     if (imageInputRef.current) {
       imageInputRef.current.value = "";
     }
   };
 
-  // Submit listing to Firestore
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -202,9 +195,19 @@ function CreatePost() {
       !category ||
       !description.trim() ||
       !location.trim() ||
-      !itemDate
+      !itemDate ||
+      !phoneNumber.trim()
     ) {
       setErrorMessage("Please complete all fields.");
+      return;
+    }
+
+    const normalizedPhone = normalizeSriLankanMobile(phoneNumber);
+
+    if (!normalizedPhone) {
+      setErrorMessage(
+        "Please enter a valid Sri Lankan mobile number, e.g. 0771234567."
+      );
       return;
     }
 
@@ -212,26 +215,26 @@ function CreatePost() {
       setIsSubmitting(true);
       setErrorMessage("");
 
-      // Convert selected date into a Firestore timestamp
       const selectedDate = new Date(`${itemDate}T12:00:00`);
 
       if (Number.isNaN(selectedDate.getTime())) {
         throw new Error("Please select a valid date.");
       }
 
-      // Upload image to Cloudinary if an image was selected
       let imageUrl = "";
 
       if (selectedImage) {
         setIsUploadingImage(true);
-
         imageUrl = await uploadImageToCloudinary(selectedImage);
-
         setIsUploadingImage(false);
       }
 
-      // Save the listing in Firestore
-      await addDoc(collection(db, "items"), {
+      const itemRef = doc(collection(db, "items"));
+      const contactRef = doc(db, "itemContacts", itemRef.id);
+
+      const batch = writeBatch(db);
+
+      batch.set(itemRef, {
         title: title.trim(),
         description: description.trim(),
         type: postType,
@@ -241,15 +244,21 @@ function CreatePost() {
         imageUrl,
         userId: user.uid,
         userName:
-          user.displayName ||
-          user.email?.split("@")[0] ||
-          "Back2U User",
+          user.displayName || user.email?.split("@")[0] || "Back2U User",
         status: "active",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
 
-      // Go to the community listings page
+      batch.set(contactRef, {
+        itemId: itemRef.id,
+        ownerId: user.uid,
+        phoneNumber: normalizedPhone,
+        updatedAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+
       navigate("/items");
     } catch (error) {
       console.error("Error creating listing:", error);
@@ -269,7 +278,6 @@ function CreatePost() {
     }
   };
 
-  // Loading screen while checking login status
   if (authLoading) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
@@ -278,7 +286,6 @@ function CreatePost() {
     );
   }
 
-  // Require authentication
   if (!user) {
     return (
       <section className="flex min-h-[70vh] items-center justify-center bg-slate-50 px-5 py-16">
@@ -316,8 +323,6 @@ function CreatePost() {
   return (
     <section className="min-h-screen bg-slate-100 px-5 py-16 sm:py-20">
       <div className="mx-auto max-w-3xl">
-
-        {/* Back Button */}
         <button
           onClick={() => navigate("/")}
           className="mb-8 flex items-center gap-2 text-sm font-semibold text-slate-500 transition duration-200 hover:text-lime-700"
@@ -326,7 +331,6 @@ function CreatePost() {
           Back to Home
         </button>
 
-        {/* Heading */}
         <div className="mb-8">
           <div
             className={`mb-5 grid h-14 w-14 place-items-center rounded-2xl ${
@@ -335,11 +339,7 @@ function CreatePost() {
                 : "bg-red-50 text-red-500"
             }`}
           >
-            {isFound ? (
-              <PackageCheck size={28} />
-            ) : (
-              <Search size={28} />
-            )}
+            {isFound ? <PackageCheck size={28} /> : <Search size={28} />}
           </div>
 
           <p className="text-xs font-black tracking-[0.2em] text-lime-700">
@@ -357,14 +357,12 @@ function CreatePost() {
           </p>
         </div>
 
-        {/* Form Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
           className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 sm:p-9"
         >
-          {/* Lost / Found Selection */}
           <div className="mb-8">
             <label className="mb-3 block text-sm font-bold text-slate-800">
               Listing Type
@@ -400,8 +398,6 @@ function CreatePost() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-
-            {/* Item Name */}
             <div>
               <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
                 <Tag size={16} />
@@ -419,7 +415,6 @@ function CreatePost() {
               />
             </div>
 
-            {/* Category */}
             <div>
               <label className="mb-2 block text-sm font-bold text-slate-800">
                 Category
@@ -432,7 +427,6 @@ function CreatePost() {
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-sm text-slate-700 outline-none transition duration-200 focus:border-lime-500 focus:bg-white focus:ring-4 focus:ring-lime-100"
               >
                 <option value="">Select a category</option>
-
                 {categories.map((itemCategory) => (
                   <option key={itemCategory} value={itemCategory}>
                     {itemCategory}
@@ -441,7 +435,6 @@ function CreatePost() {
               </select>
             </div>
 
-            {/* Description */}
             <div>
               <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
                 <FileText size={16} />
@@ -463,7 +456,6 @@ function CreatePost() {
               </p>
             </div>
 
-            {/* Location */}
             <div>
               <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
                 <MapPin size={16} />
@@ -481,7 +473,28 @@ function CreatePost() {
               />
             </div>
 
-            {/* Date */}
+            <div>
+              <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
+                <Phone size={16} />
+                Contact Phone Number
+              </label>
+
+              <input
+                type="tel"
+                value={phoneNumber}
+                onChange={(event) => setPhoneNumber(event.target.value)}
+                placeholder="e.g. 0771234567"
+                maxLength={16}
+                autoComplete="tel"
+                required
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3.5 text-sm outline-none transition duration-200 placeholder:text-slate-400 focus:border-lime-500 focus:bg-white focus:ring-4 focus:ring-lime-100"
+              />
+
+              <p className="mt-2 text-xs leading-5 text-slate-400">
+                Your phone number is stored separately and can only be accessed by signed-in users.
+              </p>
+            </div>
+
             <div>
               <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
                 <CalendarDays size={16} />
@@ -497,7 +510,6 @@ function CreatePost() {
               />
             </div>
 
-            {/* Image Upload */}
             <div>
               <label className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800">
                 <ImagePlus size={17} />
@@ -508,7 +520,6 @@ function CreatePost() {
               </label>
 
               <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 transition duration-200 hover:border-lime-400">
-                {/* Image Preview */}
                 {imagePreview ? (
                   <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
                     <img
@@ -571,14 +582,12 @@ function CreatePost() {
               </div>
             </div>
 
-            {/* Error Message */}
             {errorMessage && (
               <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-600">
                 {errorMessage}
               </div>
             )}
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={isSubmitting}
@@ -593,8 +602,10 @@ function CreatePost() {
                   <LoaderCircle size={19} className="animate-spin" />
                   {isUploadingImage ? "Uploading Photo..." : "Publishing..."}
                 </>
+              ) : isFound ? (
+                "Publish Found Item"
               ) : (
-                isFound ? "Publish Found Item" : "Publish Lost Item"
+                "Publish Lost Item"
               )}
             </button>
           </form>

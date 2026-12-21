@@ -2,12 +2,15 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { motion } from "motion/react";
+
 import { ensureUserProfile } from "../utils/userProfile";
 
 import {
     signInWithEmailAndPassword,
     GoogleAuthProvider,
     signInWithPopup,
+    reload,
+    getIdToken,
 } from "firebase/auth";
 
 import { auth } from "../firebase";
@@ -30,14 +33,27 @@ function SignIn() {
 
             const userCredential = await signInWithEmailAndPassword(
                 auth,
-                email,
+                email.trim(),
                 password
             );
 
-            // Create or check the Firestore user profile
-            await ensureUserProfile(userCredential.user);
+            const user = userCredential.user;
+
+            // Refresh verification status
+            await reload(user);
+
+            if (!user.emailVerified) {
+                navigate("/verify-email", { replace: true });
+                return;
+            }
+
+            // Refresh token so Firestore gets the latest verified status
+            await getIdToken(user, true);
+
+            await ensureUserProfile(user);
 
             navigate("/");
+
         } catch (error) {
             console.error("Sign In Error:", error);
 
@@ -50,6 +66,7 @@ function SignIn() {
             } else {
                 setError(error.message || "Something went wrong. Please try again.");
             }
+
         } finally {
             setLoading(false);
         }
@@ -64,14 +81,24 @@ function SignIn() {
             const provider = new GoogleAuthProvider();
 
             const userCredential = await signInWithPopup(auth, provider);
+            const user = userCredential.user;
 
-            // Create or check the Firestore user profile
-            await ensureUserProfile(userCredential.user);
+            await reload(user);
+
+            if (!user.emailVerified) {
+                navigate("/verify-email", { replace: true });
+                return;
+            }
+
+            await getIdToken(user, true);
+            await ensureUserProfile(user);
 
             navigate("/");
+
         } catch (error) {
             console.error("Google Sign In Error:", error);
-            setError(error.message);
+            setError(error.message || "Something went wrong. Please try again.");
+
         } finally {
             setLoading(false);
         }
@@ -84,7 +111,6 @@ function SignIn() {
             transition={{ duration: 0.4, ease: "easeOut" }}
             className="min-h-screen bg-slate-50 px-4 py-16"
         >
-
             <div className="mx-auto max-w-md">
 
                 {/* Back2U Logo */}
@@ -92,7 +118,6 @@ function SignIn() {
                     to="/"
                     className="mb-10 flex items-center justify-center gap-2"
                 >
-
                     <span className="text-2xl font-black tracking-tight text-slate-950">
                         Back<span className="text-lime-500">2U</span>
                     </span>
@@ -153,7 +178,7 @@ function SignIn() {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full rounded-xl bg-lime-400 px-5 py-3.5 text-sm font-bold text-slate-950 transition-all duration-200 hover:bg-lime-500 hover:shadow-lg hover:shadow-lime-500/20 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                            className="w-full cursor-pointer rounded-xl bg-lime-400 px-5 py-3.5 text-sm font-bold text-slate-950 transition-all duration-200 hover:bg-lime-500 hover:shadow-lg hover:shadow-lime-500/20 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {loading ? "Signing In..." : "Sign In"}
                         </button>
@@ -178,15 +203,17 @@ function SignIn() {
                             type="button"
                             onClick={handleGoogleSignIn}
                             disabled={loading}
-                            className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:bg-slate-50 hover:shadow-md disabled:opacity-60 cursor-pointer"
+                            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm font-semibold text-slate-700 transition-all duration-200 hover:bg-slate-50 hover:shadow-md disabled:opacity-60 sm:gap-3 sm:px-5"
                         >
                             <img
                                 src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
                                 alt="Google"
-                                className="h-5 w-5"
+                                className="h-5 w-5 shrink-0"
                             />
 
-                            Continue with Google
+                            <span className="whitespace-nowrap">
+                                Continue with Google
+                            </span>
                         </button>
                     </div>
 

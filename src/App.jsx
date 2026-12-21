@@ -3,6 +3,8 @@ import { Routes, Route, useLocation } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 
 import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import ScrollToTop from "./components/ScrollToTop";
 
 import Home from "./pages/Home";
 import ItemsPage from "./pages/ItemsPage";
@@ -16,14 +18,12 @@ import ManagePosts from "./pages/ManagePosts";
 import ManageUsers from "./pages/ManageUsers";
 import UserStatusGuard from "./components/UserStatusGuard";
 import ItemDetails from "./pages/ItemDetails";
-
 import Messages from "./pages/Messages";
 import Chat from "./pages/Chat";
 import EditPost from "./pages/EditPost";
-
+import VerifyEmail from "./pages/VerifyEmail";
 
 function App() {
-  // Get the current URL location
   const location = useLocation();
 
   return (
@@ -47,71 +47,39 @@ function App() {
           }}
         >
 
+          {/* Reset scroll when the new page mounts */}
+          <ScrollToTop />
+
           {/* Application Routes */}
           <Routes location={location}>
 
-            {/* Home Page */}
-            <Route
-              path="/"
-              element={<Home />}
-            />
+            <Route path="/" element={<Home />} />
 
-            {/* Items Page */}
-            <Route
-              path="/items"
-              element={<ItemsPage />}
-            />
+            <Route path="/items" element={<ItemsPage />} />
 
-            <Route
-              path="/my-posts"
-              element={<MyPosts />}
-            />
-            {/* Messages Inbox */}
-            <Route
-              path="/messages"
-              element={<Messages />}
-            />
+            <Route path="/items/:itemId" element={<ItemDetails />} />
 
-            {/* Individual Conversation */}
+            <Route path="/my-posts" element={<MyPosts />} />
+
+            <Route path="/messages" element={<Messages />} />
+
             <Route
               path="/messages/:conversationId"
               element={<Chat />}
             />
 
-            {/* Individual Item Details */}
-            <Route
-              path="/items/:itemId"
-              element={<ItemDetails />}
-            />
+            <Route path="/signup" element={<SignUp />} />
 
-            {/* Messages Inbox */}
-            <Route
-              path="/messages"
-              element={<Messages />}
-            />
+            <Route path="/signin" element={<SignIn />} />
 
-            {/* Individual Chat */}
-            <Route
-              path="/messages/:conversationId"
-              element={<Chat />}
-            />
-
-
-            {/* Authentication Pages */}
-            <Route
-              path="/signup"
-              element={<SignUp />}
-            />
-
-            <Route
-              path="/signin"
-              element={<SignIn />}
-            />
-
-            {/* Create Lost / Found Post */}
             <Route
               path="/create-post/:type"
               element={<CreatePost />}
+            />
+
+            <Route
+              path="/edit-post/:itemId"
+              element={<EditPost />}
             />
 
             <Route
@@ -142,13 +110,8 @@ function App() {
             />
 
             <Route
-              path="/items/:itemId"
-              element={<ItemDetails />}
-            />
-
-            <Route
-              path="/edit-post/:itemId"
-              element={<EditPost />}
+              path="/verify-email"
+              element={<VerifyEmail />}
             />
 
             {/* 404 - Not Found */}
@@ -164,6 +127,8 @@ function App() {
             />
 
           </Routes>
+
+          <Footer />
 
         </motion.div>
       </AnimatePresence>

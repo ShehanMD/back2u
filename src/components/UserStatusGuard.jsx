@@ -1,21 +1,42 @@
 
 import { useEffect, useState } from "react";
-import { onAuthStateChanged, signOut } from "firebase/auth";
+import {
+    onIdTokenChanged,
+    signOut,
+} from "firebase/auth";
+
 import { doc, onSnapshot } from "firebase/firestore";
+import { useLocation, useNavigate } from "react-router";
+
 import { AnimatePresence, motion } from "motion/react";
 import { AlertCircle, X } from "lucide-react";
 
 import { auth, db } from "../firebase";
 
 function UserStatusGuard() {
-
     const [notice, setNotice] = useState("");
 
-    useEffect(() => {
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
 
+    // Prevent unverified users from accessing other routes
+    useEffect(() => {
+        const user = auth.currentUser;
+
+        if (
+            user &&
+            !user.emailVerified &&
+            pathname !== "/verify-email"
+        ) {
+            navigate("/verify-email", { replace: true });
+        }
+    }, [pathname, navigate]);
+
+    // Listen to authentication and account status changes
+    useEffect(() => {
         let profileUnsubscribe = null;
 
-        const authUnsubscribe = onAuthStateChanged(auth, (user) => {
+        const authUnsubscribe = onIdTokenChanged(auth, (user) => {
 
             // Stop listening to the previous user's profile
             if (profileUnsubscribe) {
@@ -24,6 +45,12 @@ function UserStatusGuard() {
             }
 
             if (!user) return;
+
+            // Block unverified users
+            if (!user.emailVerified) {
+                navigate("/verify-email", { replace: true });
+                return;
+            }
 
             setNotice("");
 
@@ -34,7 +61,6 @@ function UserStatusGuard() {
                 doc(db, "users", user.uid),
 
                 async (snapshot) => {
-
                     if (!snapshot.exists()) return;
 
                     const userData = snapshot.data();
@@ -43,7 +69,6 @@ function UserStatusGuard() {
                         userData.isDisabled === true &&
                         !suspensionHandled
                     ) {
-
                         suspensionHandled = true;
 
                         setNotice(
@@ -64,7 +89,6 @@ function UserStatusGuard() {
             );
         });
 
-
         return () => {
             authUnsubscribe();
 
@@ -73,12 +97,10 @@ function UserStatusGuard() {
             }
         };
 
-    }, []);
-
+    }, [navigate]);
 
     return (
         <AnimatePresence>
-
             {notice && (
                 <motion.div
                     initial={{ opacity: 0, y: 15 }}
@@ -87,8 +109,10 @@ function UserStatusGuard() {
                     className="fixed bottom-5 left-4 right-4 z-[100] mx-auto flex max-w-xl items-start gap-3 rounded-2xl border border-red-200 bg-white p-4 shadow-xl"
                     role="alert"
                 >
-
-                    <AlertCircle className="mt-0.5 shrink-0 text-red-600" size={21} />
+                    <AlertCircle
+                        className="mt-0.5 shrink-0 text-red-600"
+                        size={21}
+                    />
 
                     <p className="flex-1 text-sm font-medium text-slate-700">
                         {notice}
@@ -101,10 +125,8 @@ function UserStatusGuard() {
                     >
                         <X size={18} />
                     </button>
-
                 </motion.div>
             )}
-
         </AnimatePresence>
     );
 }
