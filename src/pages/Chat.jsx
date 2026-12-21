@@ -5,7 +5,6 @@ import { Link, useParams } from "react-router";
 import { onAuthStateChanged } from "firebase/auth";
 
 import {
-    addDoc,
     collection,
     doc,
     onSnapshot,
@@ -32,7 +31,6 @@ import { auth, db } from "../firebase";
 // ==========================================
 
 function formatTime(timestamp) {
-
     if (!timestamp) return "Sending...";
 
     const date = timestamp.toDate
@@ -49,9 +47,7 @@ function formatTime(timestamp) {
 
 
 function Chat() {
-
     const { conversationId } = useParams();
-
 
     // =====================================
     // AUTHENTICATION STATES
@@ -60,7 +56,6 @@ function Chat() {
     const [user, setUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
 
-
     // =====================================
     // CONVERSATION STATES
     // =====================================
@@ -68,7 +63,7 @@ function Chat() {
     const [conversation, setConversation] = useState(null);
     const [conversationLoading, setConversationLoading] = useState(true);
     const [conversationError, setConversationError] = useState("");
-
+    const [conversationResultId, setConversationResultId] = useState(null);
 
     // =====================================
     // MESSAGE STATES
@@ -77,6 +72,7 @@ function Chat() {
     const [messages, setMessages] = useState([]);
     const [messagesLoading, setMessagesLoading] = useState(true);
     const [messagesError, setMessagesError] = useState("");
+    const [messagesConversationId, setMessagesConversationId] = useState(null);
 
     const [message, setMessage] = useState("");
     const [isSending, setIsSending] = useState(false);
@@ -84,36 +80,43 @@ function Chat() {
 
     const messagesEndRef = useRef(null);
 
+    const userId = user?.uid;
+    const activeConversationId = conversation?.id;
+
+    // Prevent previous conversation data from appearing
+    // while a different conversation is loading.
+    const isConversationLoading =
+        conversationLoading || conversationResultId !== conversationId;
+
+    const isMessagesLoading =
+        messagesLoading || messagesConversationId !== conversationId;
+
 
     // =====================================
     // CHECK AUTHENTICATION
     // =====================================
 
     useEffect(() => {
-
         const unsubscribe = onAuthStateChanged(
             auth,
-
             (currentUser) => {
-
                 setUser(currentUser);
                 setAuthLoading(false);
 
-                if (!currentUser) {
+                // Reset data when authentication changes.
+                setConversation(null);
+                setConversationResultId(null);
+                setConversationError("");
+                setConversationLoading(Boolean(currentUser));
 
-                    setConversation(null);
-                    setMessages([]);
-
-                    setConversationLoading(false);
-                    setMessagesLoading(false);
-
-                }
-
+                setMessages([]);
+                setMessagesConversationId(null);
+                setMessagesError("");
+                setMessagesLoading(Boolean(currentUser));
             }
         );
 
         return () => unsubscribe();
-
     }, []);
 
 
@@ -122,22 +125,7 @@ function Chat() {
     // =====================================
 
     useEffect(() => {
-
-        if (!user || !conversationId) {
-
-            setConversation(null);
-            setConversationLoading(false);
-
-            return;
-        }
-
-        setConversation(null);
-        setConversationLoading(true);
-        setConversationError("");
-
-        setMessages([]);
-        setMessagesError("");
-
+        if (!userId || !conversationId) return;
 
         const conversationRef = doc(
             db,
@@ -145,64 +133,46 @@ function Chat() {
             conversationId
         );
 
-
         const unsubscribe = onSnapshot(
             conversationRef,
-
             (snapshot) => {
-
                 if (!snapshot.exists()) {
-
                     setConversation(null);
-
                     setConversationError(
                         "This conversation could not be found."
                     );
-
                     setConversationLoading(false);
-
+                    setConversationResultId(conversationId);
                     return;
                 }
-
 
                 const conversationData = {
                     id: snapshot.id,
                     ...snapshot.data(),
                 };
 
-
-                // Verify current user is a participant
+                // Verify that the current user is a participant.
                 if (
-                    !conversationData.participantIds?.includes(user.uid)
+                    !conversationData.participantIds?.includes(userId)
                 ) {
-
                     setConversation(null);
-
                     setConversationError(
                         "You do not have access to this conversation."
                     );
-
                     setConversationLoading(false);
-
+                    setConversationResultId(conversationId);
                     return;
                 }
-
 
                 setConversation(conversationData);
                 setConversationError("");
                 setConversationLoading(false);
-
+                setConversationResultId(conversationId);
             },
-
             (error) => {
-
-                console.error(
-                    "Conversation Loading Error:",
-                    error
-                );
+                console.error("Conversation Loading Error:", error);
 
                 setConversation(null);
-
                 setConversationError(
                     error.code === "permission-denied"
                         ? "You do not have permission to access this conversation."
@@ -210,14 +180,12 @@ function Chat() {
                 );
 
                 setConversationLoading(false);
-
+                setConversationResultId(conversationId);
             }
         );
 
-
         return () => unsubscribe();
-
-    }, [user?.uid, conversationId]);
+    }, [userId, conversationId]);
 
 
     // =====================================
@@ -225,25 +193,13 @@ function Chat() {
     // =====================================
 
     useEffect(() => {
-
         if (
-            !user ||
-            !conversation ||
-            conversation.id !== conversationId
+            !userId ||
+            !activeConversationId ||
+            activeConversationId !== conversationId
         ) {
-
-            setMessages([]);
-            setMessagesLoading(Boolean(user));
-            setMessagesError("");
-
             return;
         }
-
-
-        setMessages([]);
-        setMessagesLoading(true);
-        setMessagesError("");
-
 
         const messagesRef = collection(
             db,
@@ -252,18 +208,14 @@ function Chat() {
             "messages"
         );
 
-
         const messagesQuery = query(
             messagesRef,
             orderBy("createdAt", "asc")
         );
 
-
         const unsubscribe = onSnapshot(
             messagesQuery,
-
             (snapshot) => {
-
                 const loadedMessages = snapshot.docs.map(
                     (document) => ({
                         id: document.id,
@@ -274,29 +226,22 @@ function Chat() {
                 setMessages(loadedMessages);
                 setMessagesLoading(false);
                 setMessagesError("");
-
+                setMessagesConversationId(conversationId);
             },
-
             (error) => {
-
-                console.error(
-                    "Messages Loading Error:",
-                    error
-                );
+                console.error("Messages Loading Error:", error);
 
                 setMessagesError(
                     "Unable to load messages. Please check your connection and permissions."
                 );
 
                 setMessagesLoading(false);
-
+                setMessagesConversationId(conversationId);
             }
         );
 
-
         return () => unsubscribe();
-
-    }, [user?.uid, conversation?.id, conversationId]);
+    }, [userId, activeConversationId, conversationId]);
 
 
     // =====================================
@@ -304,86 +249,62 @@ function Chat() {
     // =====================================
 
     useEffect(() => {
+        if (
+            !userId ||
+            !activeConversationId ||
+            activeConversationId !== conversationId
+        ) {
+            return;
+        }
 
-        if (!user || !conversation) return;
-
-
-        // Listen to notifications received by this user
         const notificationsQuery = query(
             collection(db, "notifications"),
-            where("recipientId", "==", user.uid)
+            where("recipientId", "==", userId)
         );
-
 
         const unsubscribe = onSnapshot(
             notificationsQuery,
-
             async (snapshot) => {
-
                 const unreadNotifications = snapshot.docs.filter(
                     (document) => {
-
                         const notification = document.data();
 
                         return (
                             notification.type === "new_message" &&
-                            notification.conversationId === conversationId &&
+                            notification.conversationId === activeConversationId &&
                             notification.isRead === false &&
-                            notification.senderId !== user.uid
+                            notification.senderId !== userId
                         );
-
                     }
                 );
 
-
-                if (unreadNotifications.length === 0) {
-                    return;
-                }
-
+                if (unreadNotifications.length === 0) return;
 
                 try {
-
                     const batch = writeBatch(db);
 
-                    // Keep the batch below Firestore's write limit
+                    // Keep the batch below Firestore's write limit.
                     unreadNotifications.slice(0, 450).forEach(
                         (notification) => {
-
                             batch.update(notification.ref, {
                                 isRead: true,
                                 readAt: serverTimestamp(),
                             });
-
                         }
                     );
 
                     await batch.commit();
-
                 } catch (error) {
-
-                    console.error(
-                        "Mark Messages as Read Error:",
-                        error
-                    );
-
+                    console.error("Mark Messages as Read Error:", error);
                 }
-
             },
-
             (error) => {
-
-                console.error(
-                    "Notification Read Listener Error:",
-                    error
-                );
-
+                console.error("Notification Read Listener Error:", error);
             }
         );
 
-
         return () => unsubscribe();
-
-    }, [user?.uid, conversation?.id, conversationId]);
+    }, [userId, activeConversationId, conversationId]);
 
 
     // =====================================
@@ -391,11 +312,9 @@ function Chat() {
     // =====================================
 
     useEffect(() => {
-
         messagesEndRef.current?.scrollIntoView({
             behavior: "smooth",
         });
-
     }, [messages]);
 
 
@@ -404,64 +323,41 @@ function Chat() {
     // =====================================
 
     const handleSendMessage = async (event) => {
-
         event.preventDefault();
 
         const cleanMessage = message.trim();
 
-
-        if (!cleanMessage || !user || !conversation) {
-            return;
-        }
-
+        if (!cleanMessage || !user || !conversation) return;
 
         if (cleanMessage.length > 2000) {
-
-            setSendError(
-                "Messages cannot exceed 2000 characters."
-            );
-
+            setSendError("Messages cannot exceed 2000 characters.");
             return;
         }
 
-
         if (messagesError) {
-
             setSendError(
                 "Messages are currently unavailable. Please try again."
             );
-
             return;
         }
 
-
-        // Identify the other participant
+        // Identify the other participant.
         const recipientId = conversation.participantIds.find(
             (participantId) => participantId !== user.uid
         );
 
-
         if (!recipientId) {
-
-            setSendError(
-                "Unable to identify the recipient."
-            );
-
+            setSendError("Unable to identify the recipient.");
             return;
         }
 
-
         try {
-
             setIsSending(true);
             setSendError("");
 
-
-            // Create one batch for all related writes
             const batch = writeBatch(db);
 
-
-            // Messages subcollection
+            // Messages subcollection.
             const messagesRef = collection(
                 db,
                 "conversations",
@@ -469,82 +365,56 @@ function Chat() {
                 "messages"
             );
 
-
-            // Create a new message document reference
             const newMessageRef = doc(messagesRef);
 
-
-            // Notification document reference
+            // Notification document reference.
             const notificationRef = doc(
                 collection(db, "notifications")
             );
-
 
             const senderName =
                 user.displayName ||
                 user.email?.split("@")[0] ||
                 "Back2U User";
 
-
-            // 1. Save the message
+            // 1. Save the message.
             batch.set(newMessageRef, {
-
                 senderId: user.uid,
                 message: cleanMessage,
                 createdAt: serverTimestamp(),
-
             });
 
-
-            // 2. Create notification for the recipient
+            // 2. Create notification for the recipient.
             batch.set(notificationRef, {
-
                 recipientId,
                 senderId: user.uid,
-
                 type: "new_message",
-
                 title: `New message from ${senderName}`,
                 message: cleanMessage,
-
                 itemId: conversation.itemId,
                 conversationId,
                 messageId: newMessageRef.id,
-
                 isRead: false,
                 createdAt: serverTimestamp(),
-
             });
 
-
-            // 3. Update conversation's latest message information
+            // 3. Update the conversation's latest message information.
             batch.update(
                 doc(db, "conversations", conversationId),
                 {
-
                     lastMessage: cleanMessage,
-
                     lastMessageId: newMessageRef.id,
-
                     lastMessageSenderId: user.uid,
-
                     lastMessageAt: serverTimestamp(),
-
                     updatedAt: serverTimestamp(),
-
                 }
             );
 
-
-            // Save all operations together
+            // Save all operations together.
             await batch.commit();
 
-
-            // Clear input after successful send
             setMessage("");
-
         } catch (error) {
-
             console.error("Send Message Error:", error);
 
             setSendError(
@@ -552,13 +422,9 @@ function Chat() {
                     ? "You do not have permission to send this message. Please check your Firestore rules."
                     : "Unable to send your message. Please try again."
             );
-
         } finally {
-
             setIsSending(false);
-
         }
-
     };
 
 
@@ -567,20 +433,14 @@ function Chat() {
     // =====================================
 
     if (authLoading) {
-
         return (
-
             <div className="flex min-h-[70vh] items-center justify-center">
-
                 <LoaderCircle
                     size={34}
                     className="animate-spin text-lime-600"
                 />
-
             </div>
-
         );
-
     }
 
 
@@ -589,13 +449,9 @@ function Chat() {
     // =====================================
 
     if (!user) {
-
         return (
-
             <div className="flex min-h-[70vh] items-center justify-center px-5">
-
                 <div className="text-center">
-
                     <MessageCircle
                         size={40}
                         className="mx-auto text-lime-600"
@@ -615,13 +471,9 @@ function Chat() {
                     >
                         Sign In
                     </Link>
-
                 </div>
-
             </div>
-
         );
-
     }
 
 
@@ -629,21 +481,15 @@ function Chat() {
     // CONVERSATION LOADING
     // =====================================
 
-    if (conversationLoading) {
-
+    if (isConversationLoading) {
         return (
-
             <div className="flex min-h-[70vh] items-center justify-center">
-
                 <LoaderCircle
                     size={34}
                     className="animate-spin text-lime-600"
                 />
-
             </div>
-
         );
-
     }
 
 
@@ -652,13 +498,9 @@ function Chat() {
     // =====================================
 
     if (!conversation) {
-
         return (
-
             <div className="flex min-h-[70vh] items-center justify-center px-5">
-
                 <div className="max-w-md text-center">
-
                     <AlertCircle
                         size={40}
                         className="mx-auto text-red-400"
@@ -680,13 +522,9 @@ function Chat() {
                         <ArrowLeft size={17} />
                         Back to Messages
                     </Link>
-
                 </div>
-
             </div>
-
         );
-
     }
 
 
@@ -706,9 +544,7 @@ function Chat() {
     // =====================================
 
     return (
-
         <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6">
-
             <div className="mx-auto max-w-4xl">
 
                 {/* Back to Messages */}
@@ -724,16 +560,13 @@ function Chat() {
                 {/* Chat Container */}
                 <div className="flex h-[75vh] min-h-[500px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
-
                     {/* Chat Header */}
                     <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-4 sm:px-6">
-
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime-100 text-lime-700">
                             <MessageCircle size={22} />
                         </div>
 
                         <div className="min-w-0">
-
                             <h1 className="truncate font-bold text-slate-900">
                                 {otherUserName}
                             </h1>
@@ -741,36 +574,27 @@ function Chat() {
                             <p className="truncate text-xs text-slate-500">
                                 {conversation.itemTitle || "Item Conversation"}
                             </p>
-
                         </div>
-
                     </div>
 
 
                     {/* Messages Area */}
                     <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-5 sm:px-6">
 
-
                         {/* Loading Messages */}
-                        {messagesLoading && (
-
+                        {isMessagesLoading && (
                             <div className="flex h-full items-center justify-center">
-
                                 <LoaderCircle
                                     size={28}
                                     className="animate-spin text-lime-600"
                                 />
-
                             </div>
-
                         )}
 
 
                         {/* Message Loading Error */}
-                        {!messagesLoading && messagesError && (
-
+                        {!isMessagesLoading && messagesError && (
                             <div className="flex h-full flex-col items-center justify-center text-center">
-
                                 <AlertCircle
                                     size={32}
                                     className="text-red-400"
@@ -783,19 +607,15 @@ function Chat() {
                                 <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
                                     {messagesError}
                                 </p>
-
                             </div>
-
                         )}
 
 
                         {/* Empty Conversation */}
-                        {!messagesLoading &&
+                        {!isMessagesLoading &&
                             !messagesError &&
                             messages.length === 0 && (
-
                                 <div className="flex h-full flex-col items-center justify-center text-center">
-
                                     <MessageCircle
                                         size={38}
                                         className="text-slate-300"
@@ -808,75 +628,62 @@ function Chat() {
                                     <p className="mt-1 text-sm text-slate-400">
                                         Send a message about this item.
                                     </p>
-
                                 </div>
-
                             )}
 
 
                         {/* Display Messages */}
-                        {!messagesLoading &&
+                        {!isMessagesLoading &&
                             !messagesError &&
                             messages.map((chatMessage) => {
-
                                 const isOwnMessage =
                                     chatMessage.senderId === user.uid;
 
                                 return (
-
                                     <div
                                         key={chatMessage.id}
-                                        className={`flex ${isOwnMessage
+                                        className={`flex ${
+                                            isOwnMessage
                                                 ? "justify-end"
                                                 : "justify-start"
-                                            }`}
+                                        }`}
                                     >
-
                                         <div
-                                            className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${isOwnMessage
+                                            className={`max-w-[85%] rounded-2xl px-4 py-3 sm:max-w-[70%] ${
+                                                isOwnMessage
                                                     ? "rounded-br-sm bg-lime-500 text-slate-950"
                                                     : "rounded-bl-sm bg-white text-slate-800 shadow-sm"
-                                                }`}
+                                            }`}
                                         >
-
                                             <p className="whitespace-pre-wrap break-words text-sm leading-6">
                                                 {chatMessage.message}
                                             </p>
 
                                             <p
-                                                className={`mt-1 text-right text-[10px] ${isOwnMessage
+                                                className={`mt-1 text-right text-[10px] ${
+                                                    isOwnMessage
                                                         ? "text-slate-700/70"
                                                         : "text-slate-400"
-                                                    }`}
+                                                }`}
                                             >
                                                 {formatTime(chatMessage.createdAt)}
                                             </p>
-
                                         </div>
-
                                     </div>
-
                                 );
-
                             })}
 
-
                         <div ref={messagesEndRef} />
-
                     </div>
 
 
                     {/* Send Error */}
                     {sendError && (
-
                         <div className="border-t border-red-100 bg-red-50 px-4 py-2">
-
                             <p className="text-xs text-red-600">
                                 {sendError}
                             </p>
-
                         </div>
-
                     )}
 
 
@@ -885,7 +692,6 @@ function Chat() {
                         onSubmit={handleSendMessage}
                         className="flex items-end gap-3 border-t border-slate-200 bg-white p-3 sm:p-4"
                     >
-
                         <textarea
                             value={message}
                             onChange={(event) => {
@@ -893,27 +699,21 @@ function Chat() {
                                 setSendError("");
                             }}
                             onKeyDown={(event) => {
-
-                                // Enter sends the message
-                                // Shift + Enter adds a new line
+                                // Enter sends the message.
+                                // Shift + Enter adds a new line.
                                 if (
                                     event.key === "Enter" &&
                                     !event.shiftKey
                                 ) {
-
                                     event.preventDefault();
 
                                     if (
                                         !isSending &&
                                         message.trim()
                                     ) {
-
                                         event.currentTarget.form?.requestSubmit();
-
                                     }
-
                                 }
-
                             }}
                             placeholder="Type a message..."
                             rows={1}
@@ -921,7 +721,6 @@ function Chat() {
                             disabled={Boolean(messagesError)}
                             className="max-h-28 min-h-11 flex-1 resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition-colors duration-200 focus:border-lime-500 focus:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                         />
-
 
                         <button
                             type="submit"
@@ -933,24 +732,16 @@ function Chat() {
                             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lime-500 text-slate-950 transition-colors duration-200 hover:bg-lime-600 disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label="Send message"
                         >
-
                             {isSending ? (
-
                                 <LoaderCircle
                                     size={19}
                                     className="animate-spin"
                                 />
-
                             ) : (
-
                                 <Send size={19} />
-
                             )}
-
                         </button>
-
                     </form>
-
                 </div>
 
 
@@ -958,13 +749,9 @@ function Chat() {
                 <p className="mt-2 text-right text-xs text-slate-400">
                     {message.length}/2000 characters
                 </p>
-
             </div>
-
         </main>
-
     );
-
 }
 
 export default Chat;
