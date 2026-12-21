@@ -123,8 +123,12 @@ function ItemDetails() {
   const [conversations, setConversations] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
-  const [ownerPhoneNumber, setOwnerPhoneNumber] = useState("");
-  const [phoneLoading, setPhoneLoading] = useState(false);
+  const [ownerContact, setOwnerContact] = useState({
+    itemId: "",
+    userId: "",
+    ownerId: "",
+    phoneNumber: "",
+  });
 
   const [dataError, setDataError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -132,6 +136,28 @@ function ItemDetails() {
 
   const userId = user?.uid;
 
+  const itemOwnerId = item?.userId || "";
+
+  const shouldLoadOwnerPhone = Boolean(
+    !authLoading &&
+    userId &&
+    itemId &&
+    item?.status === "active" &&
+    itemOwnerId
+  );
+
+  const hasCurrentOwnerContact =
+    ownerContact.itemId === itemId &&
+    ownerContact.userId === userId &&
+    ownerContact.ownerId === itemOwnerId;
+
+  const ownerPhoneNumber =
+    shouldLoadOwnerPhone && hasCurrentOwnerContact
+      ? ownerContact.phoneNumber
+      : "";
+
+  const phoneLoading =
+    shouldLoadOwnerPhone && !hasCurrentOwnerContact;
   const isItemLoading = itemLoading || loadedItemId !== itemId;
 
   // 1. Listen to Firebase authentication.
@@ -146,8 +172,6 @@ function ItemDetails() {
         setMyRequests([]);
         setConversations([]);
         setNotifications([]);
-        setOwnerPhoneNumber("");
-        setPhoneLoading(false);
         setDataError("");
       },
       (error) => {
@@ -162,10 +186,6 @@ function ItemDetails() {
   // 2. Listen to the selected item.
   useEffect(() => {
     if (!itemId) return;
-
-    setItemLoading(true);
-    setLoadedItemId(null);
-    setItemNotFound(false);
 
     const itemRef = doc(db, "items", itemId);
 
@@ -201,20 +221,7 @@ function ItemDetails() {
 
   // 3. Load owner's private phone number.
   useEffect(() => {
-    if (
-      authLoading ||
-      !userId ||
-      !itemId ||
-      !item ||
-      item.status !== "active"
-    ) {
-      setOwnerPhoneNumber("");
-      setPhoneLoading(false);
-      return;
-    }
-
-    setOwnerPhoneNumber("");
-    setPhoneLoading(true);
+    if (!shouldLoadOwnerPhone) return;
 
     const unsubscribe = onSnapshot(
       doc(db, "itemContacts", itemId),
@@ -222,27 +229,48 @@ function ItemDetails() {
         if (snapshot.exists()) {
           const contact = snapshot.data();
 
-          if (contact.itemId === itemId && contact.ownerId === item.userId) {
-            setOwnerPhoneNumber(contact.phoneNumber || "");
+          if (
+            contact.itemId === itemId &&
+            contact.ownerId === itemOwnerId
+          ) {
+            setOwnerContact({
+              itemId,
+              userId,
+              ownerId: itemOwnerId,
+              phoneNumber: contact.phoneNumber || "",
+            });
           } else {
-            setOwnerPhoneNumber("");
+            setOwnerContact({
+              itemId,
+              userId,
+              ownerId: itemOwnerId,
+              phoneNumber: "",
+            });
           }
         } else {
-          setOwnerPhoneNumber("");
+          setOwnerContact({
+            itemId,
+            userId,
+            ownerId: itemOwnerId,
+            phoneNumber: "",
+          });
         }
-
-        setPhoneLoading(false);
       },
       (error) => {
         console.error("Owner phone loading error:", error);
-        setOwnerPhoneNumber("");
-        setPhoneLoading(false);
+
+        setOwnerContact({
+          itemId,
+          userId,
+          ownerId: itemOwnerId,
+          phoneNumber: "",
+        });
       }
     );
 
     return () => unsubscribe();
-  }, [authLoading, userId, itemId, item?.status, item?.userId]);
-
+  }, [shouldLoadOwnerPhone, itemId, userId, itemOwnerId]);
+  
   // 4. Listen to requests, conversations and notifications.
   useEffect(() => {
     if (authLoading || !userId) return;
@@ -719,11 +747,10 @@ function ItemDetails() {
             <div className="flex flex-col p-6 sm:p-8">
               <div className="mb-5 flex flex-wrap items-center gap-2">
                 <span
-                  className={`rounded-full px-3 py-1 text-xs font-bold uppercase ${
-                    item.type === "lost"
-                      ? "bg-green-100 text-green-700"
-                      : "bg-red-100 text-red-700"
-                  }`}
+                  className={`rounded-full px-3 py-1 text-xs font-bold uppercase ${item.type === "lost"
+                    ? "bg-green-100 text-green-700"
+                    : "bg-red-100 text-red-700"
+                    }`}
                 >
                   {item.type}
                 </span>

@@ -234,8 +234,6 @@ function EditPost() {
   useEffect(() => {
     if (!userId || !itemId || !isOwner) return;
 
-    setPhoneNumber("");
-
     const unsubscribe = onSnapshot(
       doc(db, "itemContacts", itemId),
       (snapshot) => {
