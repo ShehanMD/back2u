@@ -15,6 +15,12 @@ import AdminDashboard from "./pages/AdminDashboard";
 import ManagePosts from "./pages/ManagePosts";
 import ManageUsers from "./pages/ManageUsers";
 import UserStatusGuard from "./components/UserStatusGuard";
+import ItemDetails from "./pages/ItemDetails";
+
+import Messages from "./pages/Messages";
+import Chat from "./pages/Chat";
+import EditPost from "./pages/EditPost";
+
 
 function App() {
   // Get the current URL location
@@ -60,6 +66,36 @@ function App() {
               path="/my-posts"
               element={<MyPosts />}
             />
+            {/* Messages Inbox */}
+            <Route
+              path="/messages"
+              element={<Messages />}
+            />
+
+            {/* Individual Conversation */}
+            <Route
+              path="/messages/:conversationId"
+              element={<Chat />}
+            />
+
+            {/* Individual Item Details */}
+            <Route
+              path="/items/:itemId"
+              element={<ItemDetails />}
+            />
+
+            {/* Messages Inbox */}
+            <Route
+              path="/messages"
+              element={<Messages />}
+            />
+
+            {/* Individual Chat */}
+            <Route
+              path="/messages/:conversationId"
+              element={<Chat />}
+            />
+
 
             {/* Authentication Pages */}
             <Route
@@ -103,6 +139,16 @@ function App() {
                   <ManageUsers />
                 </AdminRoute>
               }
+            />
+
+            <Route
+              path="/items/:itemId"
+              element={<ItemDetails />}
+            />
+
+            <Route
+              path="/edit-post/:itemId"
+              element={<EditPost />}
             />
 
             {/* 404 - Not Found */}
