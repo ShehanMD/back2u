@@ -99,7 +99,7 @@ function SignIn() {
                 </Link>
 
                 {/* Sign In Card */}
-                <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-900/5">
+                <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-900/50 sm:p-8">
 
                     <div className="mb-8 text-center">
                         <h1 className="text-3xl font-black tracking-tight text-slate-950">
@@ -191,11 +191,11 @@ function SignIn() {
                     </div>
 
                     {/* Sign Up Link */}
-                    <p className="mt-7 text-center text-sm text-slate-500">
+                    <p className="mt-7 whitespace-nowrap text-center text-xs text-slate-500 sm:text-sm">
                         Don't have an account?{" "}
                         <Link
                             to="/signup"
-                            className="font-semibold text-lime-600 hover:text-lime-700 cursor-pointer"
+                            className="inline-block font-semibold text-lime-600 transition-colors hover:text-lime-700"
                         >
                             Create Account
                         </Link>

@@ -12,6 +12,7 @@ import {
     MessageCircle,
     Bell,
     X,
+    Menu,
 } from "lucide-react";
 
 import { Link, useNavigate } from "react-router";
@@ -38,13 +39,6 @@ const navLinks = [
     { label: "About us", to: "/#about-us" },
 ];
 
-const mobileNavLinks = [
-    { label: "Home", to: "/" },
-    { label: "Explore Items", to: "/items" },
-    { label: "How it works", to: "/#how-it-works" },
-    { label: "About us", to: "/#about-us" },
-];
-
 
 function formatNotificationDate(timestamp) {
     if (!timestamp) return "";
@@ -66,7 +60,11 @@ function Navbar() {
     const [user, setUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
 
+    // Profile dropdown
     const [menuOpen, setMenuOpen] = useState(false);
+
+    // Mobile navigation menu
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
     // Notifications
     const [notifications, setNotifications] = useState([]);
@@ -88,7 +86,7 @@ function Navbar() {
                 setUser(currentUser);
                 setAuthLoading(false);
 
-                // Clear notifications when the authentication changes.
+                // Clear notifications when authentication changes.
                 setNotifications([]);
                 setNotificationError("");
             },
@@ -203,6 +201,7 @@ function Navbar() {
             await signOut(auth);
 
             setMenuOpen(false);
+            setMobileMenuOpen(false);
             setNotificationsOpen(false);
 
             navigate("/");
@@ -229,13 +228,14 @@ function Navbar() {
                 {/* TOP NAVBAR ROW */}
                 {/* ================================= */}
 
-                <div className="flex items-center justify-between py-3 sm:py-4">
+                <div className="flex flex-wrap items-center justify-between gap-y-3 py-3 sm:py-4">
 
                     {/* Brand Logo */}
                     <Link
                         to="/"
-                        className="flex shrink-0 items-center gap-2.5"
+                        className="order-1 flex shrink-0 items-center gap-2.5 md:order-none"
                     >
+                    
                         <span className="text-2xl font-black tracking-tight text-slate-950">
                             Back<span className="text-lime-500">2U</span>
                         </span>
@@ -261,8 +261,58 @@ function Navbar() {
                     </nav>
 
 
-                    {/* Right Side Actions */}
-                    <div className="flex items-center gap-2 sm:gap-3">
+                    {/* ================================= */}
+                    {/* MOBILE HAMBURGER BUTTON */}
+                    {/* ================================= */}
+
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileMenuOpen((previous) => !previous);
+                            setMenuOpen(false);
+                            setNotificationsOpen(false);
+                        }}
+                        className="order-2 flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 transition-colors duration-200 hover:bg-lime-50 hover:text-lime-700 md:hidden"
+                        aria-label={
+                            mobileMenuOpen
+                                ? "Close navigation menu"
+                                : "Open navigation menu"
+                        }
+                        aria-expanded={mobileMenuOpen}
+                        aria-controls="mobile-navigation-menu"
+                    >
+                        <AnimatePresence mode="wait" initial={false}>
+                            {mobileMenuOpen ? (
+                                <motion.span
+                                    key="close"
+                                    initial={{ opacity: 0, rotate: -45 }}
+                                    animate={{ opacity: 1, rotate: 0 }}
+                                    exit={{ opacity: 0, rotate: 45 }}
+                                    transition={{ duration: 0.15 }}
+                                >
+                                    <X size={25} />
+                                </motion.span>
+                            ) : (
+                                <motion.span
+                                    key="menu"
+                                    initial={{ opacity: 0, rotate: 45 }}
+                                    animate={{ opacity: 1, rotate: 0 }}
+                                    exit={{ opacity: 0, rotate: -45 }}
+                                    transition={{ duration: 0.15 }}
+                                >
+                                    <Menu size={25} />
+                                </motion.span>
+                            )}
+                        </AnimatePresence>
+                    </button>
+
+
+                    {/* ================================= */}
+                    {/* RIGHT SIDE ACTIONS */}
+                    {/* Always visible outside mobile menu */}
+                    {/* ================================= */}
+
+                    <div className="order-3 flex w-full items-center justify-between gap-2 md:order-none md:w-auto md:justify-end md:gap-3">
 
                         {/* Explore Button */}
                         <motion.div
@@ -272,13 +322,17 @@ function Navbar() {
                                 duration: 0.2,
                                 ease: "easeOut",
                             }}
-                            className="hidden sm:block"
+                            className="shrink-0"
                         >
                             <Link
                                 to="/items"
-                                className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-lime-300 hover:text-slate-950"
+                                className="inline-flex items-center gap-1.5 rounded-full bg-slate-950 px-3 py-2.5 text-xs font-semibold text-white transition-colors duration-200 hover:bg-lime-300 hover:text-slate-950 sm:gap-2 sm:px-4 sm:text-sm"
                             >
-                                Explore Items
+                                <span className="sm:hidden">Explore</span>
+                                <span className="hidden sm:inline">
+                                    Explore Items
+                                </span>
+
                                 <ArrowUpRight size={16} />
                             </Link>
                         </motion.div>
@@ -289,17 +343,20 @@ function Navbar() {
                             <>
                                 {!user ? (
                                     /* User is NOT logged in */
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+
+                                        {/* Sign In */}
                                         <Link
                                             to="/signin"
-                                            className="rounded-full px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:text-lime-600"
+                                            className="rounded-full px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:text-lime-600 sm:px-3 sm:text-sm"
                                         >
                                             Sign In
                                         </Link>
 
+                                        {/* Sign Up */}
                                         <Link
                                             to="/signup"
-                                            className="rounded-full bg-lime-400 px-4 py-2.5 text-sm font-bold text-slate-950 transition-all duration-200 hover:bg-lime-500 hover:shadow-md"
+                                            className="rounded-full bg-lime-400 px-3 py-2.5 text-xs font-bold text-slate-950 transition-all duration-200 hover:bg-lime-500 hover:shadow-md sm:px-4 sm:text-sm"
                                         >
                                             Sign Up
                                         </Link>
@@ -309,7 +366,7 @@ function Navbar() {
                                         {/* Messages Link */}
                                         <Link
                                             to="/messages"
-                                            className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors duration-200 hover:bg-lime-50 hover:text-lime-700"
+                                            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-600 transition-colors duration-200 hover:bg-lime-50 hover:text-lime-700"
                                             aria-label="Messages"
                                         >
                                             <MessageCircle size={21} />
@@ -325,7 +382,7 @@ function Navbar() {
 
 
                                         {/* Notification Bell */}
-                                        <div className="relative">
+                                        <div className="relative shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => {
@@ -333,6 +390,7 @@ function Navbar() {
                                                         !notificationsOpen
                                                     );
                                                     setMenuOpen(false);
+                                                    setMobileMenuOpen(false);
                                                 }}
                                                 className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-600 transition-colors duration-200 hover:bg-lime-50 hover:text-lime-700"
                                                 aria-label="Notifications"
@@ -435,11 +493,10 @@ function Navbar() {
                                                                                     notification
                                                                                 )
                                                                             }
-                                                                            className={`flex w-full items-start gap-3 border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 hover:bg-slate-50 ${
-                                                                                !notification.isRead
+                                                                            className={`flex w-full items-start gap-3 border-b border-slate-100 px-4 py-3 text-left transition-colors duration-150 hover:bg-slate-50 ${!notification.isRead
                                                                                     ? "bg-lime-50/40"
                                                                                     : ""
-                                                                            }`}
+                                                                                }`}
                                                                         >
                                                                             <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lime-100 text-lime-700">
                                                                                 {notification.type === "new_message" ? (
@@ -494,14 +551,15 @@ function Navbar() {
 
 
                                         {/* Profile Dropdown */}
-                                        <div className="relative">
+                                        <div className="relative shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => {
                                                     setMenuOpen(!menuOpen);
                                                     setNotificationsOpen(false);
+                                                    setMobileMenuOpen(false);
                                                 }}
-                                                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 transition-all hover:border-lime-400 hover:bg-lime-50"
+                                                className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-2 py-2 transition-all hover:border-lime-400 hover:bg-lime-50 sm:px-3"
                                             >
                                                 <img
                                                     src={user.photoURL || defaultUser}
@@ -521,14 +579,13 @@ function Navbar() {
 
                                                 <ChevronDown
                                                     size={16}
-                                                    className={`text-slate-500 transition-transform duration-200 ${
-                                                        menuOpen ? "rotate-180" : ""
-                                                    }`}
+                                                    className={`hidden text-slate-500 transition-transform duration-200 sm:block ${menuOpen ? "rotate-180" : ""
+                                                        }`}
                                                 />
                                             </button>
 
 
-                                            {/* Dropdown Menu */}
+                                            {/* Profile Dropdown Menu */}
                                             <AnimatePresence>
                                                 {menuOpen && (
                                                     <motion.div
@@ -586,21 +643,50 @@ function Navbar() {
 
 
                 {/* ================================= */}
-                {/* MOBILE NAVIGATION ROW */}
-                {/* Visible whether logged in or out */}
+                {/* MOBILE NAVIGATION DROPDOWN */}
+                {/* Only navigation tabs are inside */}
                 {/* ================================= */}
 
-                <nav className="flex items-center justify-between gap-4 overflow-x-auto border-t border-slate-100 py-3 md:hidden">
-                    {mobileNavLinks.map((link) => (
-                        <Link
-                            key={link.label}
-                            to={link.to}
-                            className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600 transition-colors duration-200 hover:text-lime-600"
+                <AnimatePresence initial={false}>
+                    {mobileMenuOpen && (
+                        <motion.div
+                            id="mobile-navigation-menu"
+                            initial={{
+                                height: 0,
+                                opacity: 0,
+                            }}
+                            animate={{
+                                height: "auto",
+                                opacity: 1,
+                            }}
+                            exit={{
+                                height: 0,
+                                opacity: 0,
+                            }}
+                            transition={{
+                                duration: 0.22,
+                                ease: "easeInOut",
+                            }}
+                            className="overflow-hidden md:hidden"
                         >
-                            {link.label}
-                        </Link>
-                    ))}
-                </nav>
+                            <nav className="flex flex-col gap-1 border-t border-slate-100 py-3">
+                                {navLinks.map((link) => (
+                                    <Link
+                                        key={link.label}
+                                        to={link.to}
+                                        onClick={() =>
+                                            setMobileMenuOpen(false)
+                                        }
+                                        className="rounded-xl px-4 py-3 text-sm font-semibold text-slate-600 transition-colors duration-200 hover:bg-lime-50 hover:text-lime-700"
+                                    >
+                                        {link.label}
+                                    </Link>
+                                ))}
+                            </nav>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
             </div>
         </motion.header>
     );

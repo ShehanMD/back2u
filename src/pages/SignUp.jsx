@@ -107,10 +107,10 @@ function SignUp() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, ease: "easeOut" }}
-            className="min-h-screen bg-slate-50 px-4 py-16"
+            className="min-h-screen bg-slate-50 px-3 py-10 sm:px-4 sm:py-16 "
         >
 
-            <div className="mx-auto max-w-md">
+            <div className="mx-auto max-w-md ">
 
                 {/* Logo */}
                 <Link to="/" className="mb-10 flex items-center justify-center gap-2">
@@ -121,7 +121,7 @@ function SignUp() {
                 </Link>
 
                 {/* Signup Card */}
-                <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-900/5">
+                <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-900/50">
 
                     <div className="mb-8 text-center">
                         <h1 className="text-3xl font-black tracking-tight text-slate-950">
@@ -249,16 +249,14 @@ function SignUp() {
                     </div>
 
                     {/* Sign In Link */}
-                    <p className="mt-7 text-center text-sm text-slate-500">
+                    <p className="mt-7 whitespace-nowrap text-center text-xs text-slate-500 sm:text-sm">
                         Already have an account?{" "}
-                        <span className="font-semibold text-lime-600">
-                            <Link
-                                to="/signin"
-                                className="font-semibold text-lime-600 hover:text-lime-700 transition-colors duration-300"
-                            >
-                                Sign In
-                            </Link>
-                        </span>
+                        <Link
+                            to="/signin"
+                            className="inline-block font-semibold text-lime-600 transition-colors duration-300 hover:text-lime-700"
+                        >
+                            Sign In
+                        </Link>
                     </p>
 
                 </div>
