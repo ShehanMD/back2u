@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { Link } from "react-router";
 
 import {
   Search,
@@ -125,16 +126,24 @@ function ItemBoard() {
           // Show only active posts
           .filter((item) => item.status === "active")
           .map((item) => ({
+            // Preserve original Firestore fields
+            ...item,
+
             id: item.id,
+
+            // Fields used by the item card
             name: item.title || "Untitled Item",
             category: item.category || "Other",
             type: (item.type || "lost").toUpperCase(),
             location: item.location || "Location not specified",
-            date: formatItemDate(item.itemDate || item.createdAt),
+
+            date: formatItemDate(
+              item.itemDate || item.createdAt
+            ),
+
             description:
               item.description || "No description provided.",
 
-            // Cloudinary image URL
             imageUrl:
               typeof item.imageUrl === "string"
                 ? item.imageUrl
@@ -318,96 +327,102 @@ function ItemBoard() {
                 const isFound = item.type === "FOUND";
 
                 return (
-                  <motion.article
-                    layout
+                  <Link
                     key={item.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    whileHover={{ y: -4 }}
-                    transition={{
-                      duration: 0.22,
-                      ease: "easeOut",
-                    }}
-                    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-md shadow-slate-900/10 transition-all duration-200 hover:-translate-y-1 hover:border-lime-400 hover:shadow-xl hover:shadow-slate-900/15"
+                    to={`/items/${item.id}`}
+                    className="block h-full"
                   >
-                    {/* Large Item Image */}
-                    <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-100">
+                    <motion.article
+                      layout
+                      key={item.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95 }}
+                      whileHover={{ y: -4 }}
+                      transition={{
+                        duration: 0.22,
+                        ease: "easeOut",
+                      }}
+                      className="group flex h-full flex-col overflow-hidden rounded-2xl border-3 border-slate-300 bg-white shadow-md shadow-slate-900/10 transition-all duration-200 hover:-translate-y-1 hover:border-lime-400 hover:shadow-xl hover:shadow-slate-900/15"
+                    >
+                      {/* Large Item Image */}
+                      <div className="relative aspect-video w-full overflow-hidden bg-slate-100">
 
-                      {/* Fallback Icon */}
-                      <div className="absolute inset-0 flex items-center justify-center text-slate-300">
-                        <ItemIcon
-                          size={72}
-                          strokeWidth={1.3}
-                        />
-                      </div>
-
-                      {/* Actual Item Image */}
-                      {item.imageUrl && (
-                        <img
-                          src={item.imageUrl}
-                          alt={`${item.name} photo`}
-                          loading="lazy"
-                          decoding="async"
-                          onError={(event) => {
-                            event.currentTarget.style.display = "none";
-                          }}
-                          className="absolute inset-0 h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03]"
-                        />
-                      )}
-
-                      {/* Image Bottom Gradient */}
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/20 to-transparent" />
-
-                      {/* Lost / Found Badge */}
-                      <span
-                        className={`absolute left-4 top-4 rounded-full px-4 py-2 text-[11px] font-black tracking-wider shadow-sm ${isFound
-                          ? "bg-lime-100 text-lime-800"
-                          : "bg-red-50 text-red-600"
-                          }`}
-                      >
-                        {item.type}
-                      </span>
-
-                      {/* Category Badge */}
-                      <span className="absolute right-4 top-4 max-w-[55%] truncate rounded-full border border-white/70 bg-white/90 px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm backdrop-blur-sm">
-                        {item.category}
-                      </span>
-                    </div>
-
-                    {/* Item Information */}
-                    <div className="flex flex-1 flex-col p-4">
-
-                      <h3 className="line-clamp-2 text-lg font-extrabold leading-snug text-slate-950 transition-colors duration-200 group-hover:text-lime-700">
-                        {item.name}
-                      </h3>
-
-                      <p className="mt-2 line-clamp-2 min-h-[3rem] text-sm leading-6 text-slate-500">
-                        {item.description}
-                      </p>
-
-                      {/* Card Footer */}
-                      <div className="mt-auto flex flex-col gap-2 border-t border-slate-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
-
-                        <div className="flex min-w-0 items-start gap-2 text-xs font-medium text-slate-500">
-                          <MapPin
-                            size={15}
-                            className="mt-0.5 shrink-0"
+                        {/* Fallback Icon */}
+                        <div className="absolute inset-0 flex items-center justify-center text-slate-300">
+                          <ItemIcon
+                            size={72}
+                            strokeWidth={1.3}
                           />
-
-                          <span className="break-words">
-                            {item.location}
-                          </span>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1.5 text-xs text-slate-400">
-                          <CalendarDays size={14} />
-                          {item.date}
-                        </div>
+                        {/* Actual Item Image */}
+                        {item.imageUrl && (
+                          <img
+                            src={item.imageUrl}
+                            alt={`${item.name} photo`}
+                            loading="lazy"
+                            decoding="async"
+                            onError={(event) => {
+                              event.currentTarget.style.display = "none";
+                            }}
+                            className="absolute inset-0 h-full w-full object-contain p-2 transition-transform duration-300 group-hover:scale-[1.03]"
+                          />
+                        )}
 
+                        {/* Image Bottom Gradient */}
+                        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-slate-950/20 to-transparent" />
+
+                        {/* Lost / Found Badge */}
+                        <span
+                          className={`absolute left-4 top-4 rounded-full px-4 py-2 text-[11px] font-black tracking-wider shadow-sm ${isFound
+                            ? "bg-lime-100 text-lime-800"
+                            : "bg-red-50 text-red-600"
+                            }`}
+                        >
+                          {item.type}
+                        </span>
+
+                        {/* Category Badge */}
+                        <span className="absolute right-4 top-4 max-w-[55%] truncate rounded-full border border-white/70 bg-white/90 px-3 py-2 text-[10px] font-bold text-slate-700 shadow-sm backdrop-blur-sm">
+                          {item.category}
+                        </span>
                       </div>
-                  </div>
-                  </motion.article>
+
+                      {/* Item Information */}
+                      <div className="flex flex-1 flex-col p-4">
+
+                        <h3 className="line-clamp-2 text-lg font-extrabold leading-snug text-slate-950 transition-colors duration-200 group-hover:text-lime-700">
+                          {item.name}
+                        </h3>
+
+                        <p className="mt-2 line-clamp-2 min-h-12 text-sm leading-6 text-slate-500">
+                          {item.description}
+                        </p>
+
+                        {/* Card Footer */}
+                        <div className="mt-auto flex flex-col gap-2 border-t border-slate-200 pt-3 sm:flex-row sm:items-center sm:justify-between">
+
+                          <div className="flex min-w-0 items-start gap-2 text-xs font-medium text-slate-500">
+                            <MapPin
+                              size={15}
+                              className="mt-0.5 shrink-0"
+                            />
+
+                            <span className="wrap-break-word">
+                              {item.location}
+                            </span>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1.5 text-xs text-slate-400">
+                            <CalendarDays size={14} />
+                            {item.date}
+                          </div>
+
+                        </div>
+                      </div>
+                    </motion.article>
+                  </Link>
           );
               })}
         </AnimatePresence>

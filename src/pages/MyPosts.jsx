@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { motion } from "motion/react";
@@ -18,6 +17,8 @@ import {
     CalendarDays,
     PackageOpen,
     AlertCircle,
+    Eye,
+    Pencil,
 } from "lucide-react";
 
 import { auth, db } from "../firebase";
@@ -254,7 +255,20 @@ function MyPosts() {
 
                         {items.map((item, index) => {
                             const isLost = item.type === "lost";
-                            const isReturned = item.status === "returned";
+
+                            const statusLabel =
+                                item.status === "returned"
+                                    ? "Returned"
+                                    : item.status === "found"
+                                      ? "Found"
+                                      : "Active";
+
+                            const statusClass =
+                                item.status === "returned"
+                                    ? "bg-blue-50 text-blue-600"
+                                    : item.status === "found"
+                                      ? "bg-emerald-50 text-emerald-700"
+                                      : "bg-amber-50 text-amber-700";
 
                             return (
                                 <motion.article
@@ -311,13 +325,9 @@ function MyPosts() {
 
                                         {/* Post Status Badge */}
                                         <span
-                                            className={`absolute right-4 top-4 rounded-full px-3 py-2 text-[10px] font-bold shadow-sm ${
-                                                isReturned
-                                                    ? "bg-blue-50 text-blue-600"
-                                                    : "bg-emerald-50 text-emerald-700"
-                                            }`}
+                                            className={`absolute right-4 top-4 rounded-full px-3 py-2 text-[10px] font-bold shadow-sm ${statusClass}`}
                                         >
-                                            {isReturned ? "Returned" : "Active"}
+                                            {statusLabel}
                                         </span>
                                     </div>
 
@@ -363,6 +373,25 @@ function MyPosts() {
                                         {/* Posted By */}
                                         <div className="mt-3 border-t border-slate-100 pt-3 text-xs font-medium text-slate-400">
                                             Posted by you
+                                        </div>
+
+                                        {/* View and Edit actions */}
+                                        <div className="mt-4 grid grid-cols-2 gap-2">
+                                            <Link
+                                                to={`/items/${item.id}`}
+                                                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-xs font-bold text-slate-600 transition duration-200 hover:border-lime-400 hover:bg-lime-50 hover:text-lime-700"
+                                            >
+                                                <Eye size={15} />
+                                                View Post & Requests
+                                            </Link>
+
+                                            <Link
+                                                to={`/edit-post/${item.id}`}
+                                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-lime-500 px-3 py-2.5 text-xs font-bold text-slate-950 transition duration-200 hover:-translate-y-0.5 hover:bg-lime-600 hover:shadow-sm"
+                                            >
+                                                <Pencil size={15} />
+                                                Edit Post
+                                            </Link>
                                         </div>
                                     </div>
                                 </motion.article>
