@@ -4,7 +4,6 @@ import { useNavigate } from "react-router";
 
 import {
     ArrowRight,
-    ShieldCheck,
     PackagePlus,
     PackageCheck,
 } from "lucide-react";
