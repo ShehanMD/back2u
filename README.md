@@ -39,8 +39,6 @@ The platform provides a centralized space where students can create lost and fou
 |---|---|
 | Frontend | React.js, Vite |
 | Styling | Tailwind CSS |
-| Routing | React Router |
-| Animations | Motion |
 | Authentication | Firebase Authentication |
 | Database | Cloud Firestore |
 | Image Hosting | Cloudinary |
